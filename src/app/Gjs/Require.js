@@ -207,12 +207,6 @@ var Require = class {
     const window = this.window;
 
     window.process = { env: this.getEnv() };
-    window.console = {
-      error: print,
-      info: print,
-      log: print,
-      warn: print,
-    };
 
     Object.defineProperty(window, "__filename", {
       /**

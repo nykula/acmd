@@ -1,4 +1,4 @@
-const { Box, Button, Label, ReliefStyle, VSeparator } = imports.gi.Gtk;
+const { Box, Button, Label, Orientation, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
@@ -77,21 +77,21 @@ class Place extends Component {
           h(Label, { label: status(activePlace) }),
         ]),
 
-        h(VSeparator),
+        h(Separator, { orientation: Orientation.VERTICAL }),
 
         h(Box, [
           h(Button, {
             can_focus: false,
+            has_frame: false,
             ref: this.refRoot,
-            relief: ReliefStyle.NONE,
           }, [
               h(Label, { label: "\\" }),
             ]),
 
           h(Button, {
             can_focus: false,
+            has_frame: false,
             ref: this.refLevelUp,
-            relief: ReliefStyle.NONE,
           }, [
               h(Label, { label: ".." }),
             ]),

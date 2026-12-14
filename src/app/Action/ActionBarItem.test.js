@@ -42,7 +42,7 @@ describe("ActionBarItem", () => {
     };
 
     new ActionBarItem({ action, actionService }).ref(button);
-    expect(button.connect).toHaveBeenCalledWith("pressed", handler);
+    expect(button.connect).toHaveBeenCalledWith("clicked", handler);
   });
 
   it("refs null", () => {

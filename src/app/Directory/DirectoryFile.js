@@ -73,11 +73,13 @@ class DirectoryFile extends Component {
     return h("stub", {
       ext,
       filename,
-      icon: file,
+      // FIXME: Something different in GTK4 icon handling.
+      // icon: file,
       isSelected,
       mode: file.mode,
       mtime: this.mtime(),
-      pixbuf: isSelected ? DirectoryFile.selected : file,
+      // FIXME: Something different in GTK4 icon handling.
+      // pixbuf: isSelected ? DirectoryFile.selected : file,
       shouldSearchSkip: this.shouldSearchSkip,
       size: this.size(),
     });

@@ -213,14 +213,10 @@ class Directory extends Component {
     cursor(this.props.panelId, index);
 
     if (mouseEvent) {
-      const button = mouseEvent.get_button()[1];
-
-      if (button === Gdk.BUTTON_SECONDARY) {
         const { menu } =
           /** @type {SelectService} */ (this.props.selectService);
 
         menu({ mouseEvent });
-      }
     }
   }
 
@@ -423,8 +419,9 @@ class Directory extends Component {
           item_width: ListStore.iconSize,
           keyPressEventCallback: this.handleKeyPressEvent,
           layoutCallback: this.handleLayout,
-          on_drag_data_get: this.handleDrag,
-          on_drag_data_received: this.handleDrop,
+          // FIXME: dom.addEventListener is not a function
+          // on_drag_data_get: this.handleDrag,
+          // on_drag_data_received: this.handleDrop,
           ref: this.ref,
         }, h(DirectoryFiles, { tabId: this.tabId }))
       );
@@ -439,8 +436,9 @@ class Directory extends Component {
         dragAction: DragAction.COPY + DragAction.MOVE,
         keyPressEventCallback: this.handleKeyPressEvent,
         layoutCallback: this.handleLayout,
-        on_drag_data_get: this.handleDrag,
-        on_drag_data_received: this.handleDrop,
+        // FIXME: dom.addEventListener is not a function
+        // on_drag_data_get: this.handleDrag,
+        // on_drag_data_received: this.handleDrop,
         ref: this.ref,
       }, h(DirectoryFiles, { tabId: this.tabId }))
     );

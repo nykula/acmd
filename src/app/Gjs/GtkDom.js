@@ -6,21 +6,43 @@ const { autoBind } = require("./autoBind");
 const { setTimeout } = require("./setTimeout");
 const { Stub } = require("./Stub");
 
+function add(child) {
+  if (this.append) {
+    this.append(child);
+  } else if (this.set_child) {
+    this.set_child(child);
+  } else {
+    // FIXME: Where, given GTK4, is this still called?
+    this.add(child);
+  }
+}
+
+function getChildren() {
+  const children = [];
+  let child = this.get_first_child();
+  while (child) {
+    children.push(child);
+    child = child.get_next_sibling();
+  }
+  return children;
+}
+
 function getFirstChild() {
-  const children = this.get_children();
+  const children = getChildren();
   return children.length ? children[0] : null;
 }
 
 function getNextSibling() {
-  const siblings = this.parent.get_children();
+  const siblings = getChildren.call(parent);
   return siblings[siblings.indexOf(this) + 1] || null;
 }
 
 function removeAllChildren() {
   const node = this;
-  this.forall(function(/** @type {any} */ x) {
-    node.remove(x);
-  });
+  const children = getChildren();
+  for (let i = children.length; --i;) {
+    node.remove(children[i]);
+  }
 }
 
 function GtkDom() {
@@ -58,7 +80,7 @@ GtkDom.prototype.domify = function(node) {
    */
   node.appendChild = function(child) {
     child.parentNode = this;
-    this.add(child);
+    add.call(this, child);
 
     Object.keys(child).filter(x => /^on_/.test(x)).forEach(x => {
       const signal = x.slice(3);
@@ -95,7 +117,7 @@ GtkDom.prototype.domify = function(node) {
     newChild.parentNode = this;
 
     if (existingChild) {
-      const children = this.get_children();
+      const children = getChildren.call(this);
       const position = children.indexOf(existingChild);
 
       for (const x of children) {
@@ -103,16 +125,16 @@ GtkDom.prototype.domify = function(node) {
       }
 
       for (let i = 0; i < position; i++) {
-        this.add(children[i]);
+        add.call(this, children[i]);
       }
 
-      this.add(newChild);
+      add.call(this, newChild);
 
       for (let i = position; i < children.length; i++) {
-        this.add(children[i]);
+        add.call(this, children[i]);
       }
     } else {
-      this.add(newChild);
+      add.call(this, newChild);
     }
 
     return newChild;
@@ -157,7 +179,7 @@ GtkDom.prototype.domify = function(node) {
     const ownValue = getValue(this);
 
     try {
-      children = this.get_children()
+      children = getChildren.call(this)
         .map(getValue)
         .filter((/** @type {any} */ x) => x !== ownValue);
     } catch (err) {

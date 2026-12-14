@@ -1,5 +1,5 @@
-const { Event, EventType } = imports.gi.Gdk;
-const { Button } = imports.gi.Gtk;
+const { BUTTON_SECONDARY } = imports.gi.Gdk;
+const { Button, EventSequenceState, GestureClick } = imports.gi.Gtk;
 
 class MouseEvent {
   /**
@@ -7,25 +7,14 @@ class MouseEvent {
    * @param {() => void} callback
    */
   static connectMenu(button, callback) {
-    button.connect("button-press-event", (_, /** @type {Event} */ ev) => {
-      if (new MouseEvent(ev).isRight()) {
-        callback();
-      }
+    const gesture = new GestureClick();
+    gesture.set_button(BUTTON_SECONDARY);
+
+    gesture.connect("pressed", () => {
+      gesture.set_state(EventSequenceState.CLAIMED);
+      callback();
     });
-  }
-
-  /**
-   * @param {Event} ev
-   */
-  constructor(ev) {
-    this.ev = ev;
-  }
-
-  isRight() {
-    const mouseButton = this.ev.get_button()[1];
-    const type = this.ev.get_event_type();
-
-    return mouseButton === 3 && type === EventType.BUTTON_PRESS;
+    button.add_controller(gesture);
   }
 }
 

@@ -1,4 +1,4 @@
-const { Button, ReliefStyle } = imports.gi.Gtk;
+const { Button } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
@@ -31,7 +31,7 @@ class ActionBarItem extends Component {
     }
 
     const { get } = /** @type {ActionService} */ (this.props.actionService);
-    button.connect("pressed", get(this.props.action.id).handler);
+    button.connect("clicked", get(this.props.action.id).handler);
   }
 
   render() {
@@ -44,10 +44,10 @@ class ActionBarItem extends Component {
     return (
       h(Button, {
         can_focus: false,
-        expand: true,
+        has_frame: false,
+        hexpand: true,
         label: shortcut + " " + label,
         ref: this.ref,
-        relief: ReliefStyle.NONE,
       })
     );
   }

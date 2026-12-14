@@ -4,7 +4,6 @@ const {
   MessageDialog,
   ResponseType,
   Window,
-  WindowPosition,
 } = imports.gi.Gtk;
 const { noop } = require("lodash");
 const { autoBind } = require("../Gjs/autoBind");
@@ -30,7 +29,6 @@ class DialogService {
       modal: true,
       text: text,
       transient_for: this.win,
-      window_position: WindowPosition.CENTER,
     });
 
     dialog.connect("response", () => {
@@ -51,7 +49,6 @@ class DialogService {
       modal: true,
       text: text,
       transient_for: this.win,
-      window_position: WindowPosition.CENTER,
     });
 
     dialog.connect("response", (_, response) => {
@@ -84,11 +81,10 @@ class DialogService {
       modal: true,
       text: text,
       transient_for: this.win,
-      window_position: WindowPosition.CENTER,
     });
 
     const entry = new this.Entry({ text: initialValue });
-    dialog.get_content_area().add(entry);
+    dialog.get_content_area().append(entry);
     entry.connect("activate", () => {
       const entryText = entry.text;
       dialog.destroy();
@@ -112,7 +108,7 @@ class DialogService {
       callback(null);
     });
 
-    dialog.show_all();
+    dialog.show();
   }
 }
 

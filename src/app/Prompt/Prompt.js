@@ -60,7 +60,7 @@ class Prompt extends Component {
         label,
       }),
       h(Box, { border_width: 4 }),
-      h(Entry, { expand: true, ref: this.ref }),
+      h(Entry, { hexpand: true, ref: this.ref }),
     ]);
   }
 }

@@ -5,7 +5,6 @@ const {
   IconSize,
   Image,
   Label,
-  ReliefStyle,
 } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
@@ -95,6 +94,8 @@ class PlaceEntry extends Component {
 
     MouseEvent.connectMenu(button, this.handleMenu);
 
+    // FIXME: No popup-menu in GTK4.
+    return;
     button.connect("popup-menu", this.handleMenu);
   }
 
@@ -105,8 +106,8 @@ class PlaceEntry extends Component {
 
     return (
       h(Button, {
+        has_frame: false,
         ref: this.ref,
-        relief: ReliefStyle.NONE,
         tooltip_text: status(place),
       }, [
         h(Box, { spacing: 4 }, [

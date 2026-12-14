@@ -1,4 +1,4 @@
-const { Box, VSeparator } = imports.gi.Gtk;
+const { Box, Orientation, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
@@ -28,7 +28,7 @@ class ActionBar extends Component {
           key: action.id,
         }),
 
-        i !== actions.length - 1 && h(VSeparator, { key: action.id + "+" }),
+        i !== actions.length - 1 && h(Separator, { key: action.id + "+", orientation: Orientation.VERTICAL }),
       ]), /** @type {any[]} */ ([])))
     );
   }

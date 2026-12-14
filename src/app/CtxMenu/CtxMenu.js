@@ -1,3 +1,5 @@
+// FIXME: No Menu in GTK4.
+
 const { Menu, SeparatorMenuItem } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { h } = require("../Gjs/GtkInferno");

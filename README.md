@@ -36,24 +36,22 @@ acme-commander
 
 ## Development
 
-Also install [Yarn](https://yarnpkg.com/en/docs/install#linux-tab). Get started:
-
 ```bash
 # clone repo
 git clone https://github.com/makepost/acme-commander
 cd acme-commander
 
-# install dependencies
-yarn
+# install dependencies (git permission needed for a 2019 version of ts-for-gjs)
+npm i --allow-git=root
 
 # open gjs with hot reload
-yarn start
+npm start
 
 # lint all JS files in `bin` and `src`
-yarn format
+npm run format
 
 # run tests and see coverage
-yarn coverage && xdg-open coverage/index.html
+npm run coverage && xdg-open coverage/index.html
 ```
 
 [VS Code](https://code.visualstudio.com/) will highlight mistakes and provide autocomplete, as long as you follow JSDoc [@param](http://usejsdoc.org/tags-param.html) and [@type](http://usejsdoc.org/tags-type.html).

@@ -133,7 +133,7 @@ describe("DialogService", () => {
         return { add: noop };
       }
 
-      show_all() {
+      show() {
         receivedCallback();
       }
     };
@@ -164,7 +164,7 @@ describe("DialogService", () => {
         const handleResponse = arguments[arguments.length - 1];
 
         this.destroy = noop;
-        this.show_all = () => handleResponse(undefined, ResponseType.OK);
+        this.show = () => handleResponse(undefined, ResponseType.OK);
       }
 
       get_content_area() {
@@ -198,7 +198,7 @@ describe("DialogService", () => {
         const handleResponse = arguments[arguments.length - 1];
 
         this.destroy = noop;
-        this.show_all = () => handleResponse(undefined, ResponseType.CANCEL);
+        this.show = () => handleResponse(undefined, ResponseType.CANCEL);
       }
 
       get_content_area() {
@@ -232,7 +232,7 @@ describe("DialogService", () => {
         const handleResponse = arguments[arguments.length - 1];
 
         this.destroy = noop;
-        this.show_all = () => handleResponse(undefined, "something else");
+        this.show = () => handleResponse(undefined, "something else");
       }
 
       get_content_area() {

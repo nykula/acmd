@@ -1,3 +1,4 @@
+const { Display } = imports.gi.Gdk;
 const { Pixbuf } = imports.gi.GdkPixbuf;
 const { Icon } = imports.gi.Gio;
 const {
@@ -205,6 +206,11 @@ class ListStoreComponent extends Component {
     const { cols } = this.props;
     const store = this.store;
 
+    if (name == "shouldSearchSkip") {
+      // FIXME: Find out why no longer works on Stub directly.
+      iter.shouldSearchSkip = value;
+    }
+
     for (let i = 0; i < cols.length; i++) {
       const col = cols[i];
 
@@ -214,13 +220,13 @@ class ListStoreComponent extends Component {
         if (type === Icon) {
           value = value ? GioIcon.get(value) : null;
         } else if (type === Pixbuf && value && value.iconType === "GICON") {
-          const theme = IconTheme.get_default();
+          const theme = IconTheme.get_for_display(Display.get_default());
 
           const icon = theme.lookup_by_gicon(GioIcon.get(value), ListStoreComponent.iconSize, 0);
 
           value = icon ? icon.load_icon() : theme.load_icon("text-x-generic", ListStoreComponent.iconSize, 0);
         } else if (type === Pixbuf && value && value.iconType === "ICON_NAME") {
-          const theme = IconTheme.get_default();
+          const theme = IconTheme.get_for_display(Display.get_default());
 
           value =
             theme.load_icon(value.icon, ListStoreComponent.iconSize, 0) ||

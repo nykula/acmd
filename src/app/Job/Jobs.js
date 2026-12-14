@@ -1,4 +1,4 @@
-const { Box, HSeparator, Label, Orientation, Popover } = imports.gi.Gtk;
+const { Box, Label, Orientation, Popover, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
@@ -57,7 +57,7 @@ class Jobs extends Component {
 
         if (pid !== statefulPids[statefulPids.length - 1]) {
           inner.push(
-            h(HSeparator, { key: `${pid}+` }),
+            h(Separator, { key: `${pid}+` }),
           );
         }
       }

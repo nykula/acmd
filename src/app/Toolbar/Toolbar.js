@@ -1,4 +1,4 @@
-const { Box, IconSize, Image, ReliefStyle, VSeparator } = imports.gi.Gtk;
+const { Box, IconSize, Image, Orientation, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
@@ -98,16 +98,16 @@ class Toolbar extends Component {
         }
 
         if (typeof item === "string") {
-          return h(VSeparator, { key: item });
+          return h(Separator, { key: item, orientation: Orientation.VERTICAL });
         }
 
         if (item.id === "tabService.toggleGrid") {
           return (
             h(ToggleButton, {
               can_focus: false,
+              has_frame: false,
               key: item.id,
               pressedCallback: actionService.get(item.id).handler,
-              relief: ReliefStyle.NONE,
               tooltip_text: tabService.isGrid ? "Table" : "Grid",
             }, [
                 h(Image, {
@@ -125,9 +125,9 @@ class Toolbar extends Component {
           h(ToggleButton, {
             active: item.id === "windowService.showHidSys" && tabService.showHidSys,
             can_focus: false,
+            has_frame: false,
             key: item.icon,
             pressedCallback: item.id ? actionService.get(item.id).handler : null,
-            relief: ReliefStyle.NONE,
             tooltip_text: item.label,
           }, [
               h(Image, {

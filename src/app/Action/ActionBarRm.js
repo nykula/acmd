@@ -1,5 +1,5 @@
 const { DragAction } = imports.gi.Gdk;
-const { Button, ReliefStyle } = imports.gi.Gtk;
+const { Button } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
@@ -56,17 +56,17 @@ class ActionBarRm extends Component {
     }
 
     new Drag(node, { action: DragAction.MOVE }).onDrop(this.handleDrop);
-    node.connect("pressed", this.handlePressed);
+    node.connect("clicked", this.handlePressed);
   }
 
   render() {
     return (
       h(Button, {
         can_focus: false,
-        expand: true,
+        hexpand: true,
+        has_frame: false,
         label: this.props.label,
         ref: this.ref,
-        relief: ReliefStyle.NONE,
       })
     );
   }

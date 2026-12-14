@@ -1,4 +1,4 @@
-const { Box, HSeparator, Orientation, Popover } = imports.gi.Gtk;
+const { Box, Orientation, Popover, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
@@ -35,7 +35,8 @@ class PlacePopover extends Component {
     const { popovers, toggles } =
       /** @type {PlaceService} */ (this.props.placeService);
 
-    popover.set_relative_to(toggles[this.props.panelId]);
+    // FIXME: No set_relative_to in GTK4 Popover.
+    // popover.set_relative_to(toggles[this.props.panelId]);
     popovers[this.props.panelId] = popover;
 
     popover.connect("show", () => {
@@ -75,7 +76,7 @@ class PlacePopover extends Component {
     );
 
     if (more.length) {
-      children = children.concat(h(HSeparator)).concat(more);
+      children = children.concat(h(Separator)).concat(more);
     }
 
     return (

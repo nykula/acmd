@@ -7,7 +7,8 @@
   "author": "Denys Nykula <nykula@ukr.net>",
   "license": "0BSD",
   "devDependencies": {
-    "expect": "^24.9.0",
+    "expect": "^30.5.2",
+    "ts-for-gjs": "git+https://github.com/sammydre/ts-for-gjs.git#783ae88c303b5c15bca7b394faad22e93cc86b57",
     "typescript": "^3.6.3"
   },
   "dependencies": {
@@ -26,7 +27,6 @@
     "mobx": "^5.14.0",
     "nextstep-plist": "^0.4.1",
     "nullthrows": "^1.1.1",
-    "ts-for-gjs": "https://github.com/sammydre/ts-for-gjs",
     "url-parse": "^1.4.7",
     "util": "^0.12.1"
   },

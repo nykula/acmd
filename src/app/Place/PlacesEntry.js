@@ -1,5 +1,5 @@
 const { DragAction, Gravity } = imports.gi.Gdk;
-const { Box, Button, IconSize, Image, Label, ReliefStyle } = imports.gi.Gtk;
+const { Box, Button, IconSize, Image, Label } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
@@ -82,9 +82,9 @@ class PlacesEntry extends Component {
       active: this.isActive(),
       can_focus: false,
       dropCallback: this.handleDrop,
+      has_frame: false,
       menuCallback: this.handleMenu,
       pressedCallback: this.handlePressed,
-      relief: ReliefStyle.NONE,
       tooltip_text: status(this.props.place),
     }, [
         h(Box, { spacing: 4 }, [

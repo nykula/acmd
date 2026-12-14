@@ -1,7 +1,7 @@
-const { ModifierType } = imports.gi.Gdk;
+const { BUTTON_SECONDARY, ModifierType } = imports.gi.Gdk;
 const { Pixbuf } = imports.gi.GdkPixbuf;
 const Gtk = imports.gi.Gtk;
-const { TreeIter, TreeModel, TreePath, TreeView, TreeViewColumn } = Gtk;
+const { GestureClick, TreeIter, TreeModel, TreePath, TreeView, TreeViewColumn } = Gtk;
 const { assign, noop } = require("lodash");
 const { autoBind } = require("../Gjs/autoBind");
 const KeyListener = require("../Gjs/KeyListener").default;
@@ -178,6 +178,9 @@ ListTable.prototype.setCursorCallback = function(callback) {
  * @param {number} dragAction
  */
 ListTable.prototype.setDragAction = function(dragAction) {
+  // FIXME: Object... is not a subclass of GObject_Struct, it's a Array
+  return;
+
   this.node.enable_model_drag_source(ModifierType.BUTTON1_MASK, [], dragAction);
   this.node.drag_source_add_uri_targets();
 
@@ -198,7 +201,10 @@ ListTable.prototype.setKeyPressEventCallback = function(callback) {
 
     const cursor = TreePath.new_from_string(String(this._cursor));
     const rect = this.node.get_cell_area(cursor, null);
-    const win = this.node.get_window();
+    let win = this.node;
+    while (!/window/i.test(win.constructor.name)) {
+      win = win.get_parent();
+    }
 
     const shouldPreventDefault = callback(assign({}, ev, {
       limit: this.limit,
@@ -217,7 +223,7 @@ ListTable.prototype.setKeyPressEventCallback = function(callback) {
 ListTable.prototype.setLayoutCallback = function(callback) {
   this.setLayoutCallback = noop;
 
-  this.node.connect("size_allocate", () => {
+  this.node.connect("show", () => {
     const rowHeight = this.node.get_background_area(TreePath.new_from_string("0"), null).height;
     const height = this.node.get_visible_rect().height;
     this.limit = Number((height / rowHeight).toFixed(2));
@@ -237,7 +243,8 @@ ListTable.prototype.shouldSearchSkip = function(store, _, input, iter) {
 
   if (index === this._cursor) {
     for (let i = 0; i < children.length; i++) {
-      if (i !== index && !children[i].shouldSearchSkip(input)) {
+      // FIXME: Find out why no longer works on Stub directly, without Iter.
+      if (i !== index && !children[i].iter.shouldSearchSkip(input)) {
         return true;
       }
     }
@@ -245,7 +252,8 @@ ListTable.prototype.shouldSearchSkip = function(store, _, input, iter) {
     return false;
   }
 
-  return children[index].shouldSearchSkip(input);
+  // FIXME: Find out why no longer works on Stub directly, without Iter.
+  return children[index].iter.shouldSearchSkip(input);
 };
 
 ListTable.prototype.useNodeAsThis = function() {
@@ -267,7 +275,9 @@ ListTable.prototype.useNodeAsThis = function() {
     layoutCallback: { set: callback => this.setLayoutCallback(callback) },
   });
 
-  this.node.connect("button_press_event", (/** @type {any} */ _, /** @type {any} */ ev) => {
+  const gesture = new GestureClick();
+  gesture.set_button(BUTTON_SECONDARY);
+  gesture.connect("pressed", () => {
     this.mouseEvent = ev;
   });
 

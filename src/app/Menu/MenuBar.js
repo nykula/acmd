@@ -1,3 +1,5 @@
+// FIXME: No MenuBar in GTK4.
+
 const { MenuBar } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { h } = require("../Gjs/GtkInferno");

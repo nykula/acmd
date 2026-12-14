@@ -54,7 +54,7 @@ class ToggleButton extends Component {
     }
 
     if (this.props.pressedCallback) {
-      this.button.connect("pressed", this.props.pressedCallback);
+      this.button.connect("clicked", this.props.pressedCallback);
     }
   }
 

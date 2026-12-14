@@ -1,4 +1,4 @@
-const { Button, ReliefStyle } = imports.gi.Gtk;
+const { Button } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
@@ -74,9 +74,9 @@ class ToolbarJobs extends Component {
 
     return (
       h(Button, {
+        has_frame: false,
         label,
         ref: this.useButton,
-        relief: ReliefStyle.NONE,
         tooltip_text: tooltip,
       })
     );

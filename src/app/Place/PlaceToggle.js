@@ -32,7 +32,7 @@ class PlaceToggle extends Component {
     const { popovers } = nullthrows(this.props.placeService);
     const popover = nullthrows(popovers[this.props.panelId]);
 
-    popover.show_all();
+    popover.show();
   }
 
   /**

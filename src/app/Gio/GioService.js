@@ -154,6 +154,7 @@ class GioService {
       const name = gFileInfo.get_name();
 
       const icon = gFileInfo.get_icon().to_string();
+      const child = dir.get_child(name);
 
       /** @type {File} */
       const file = {
@@ -168,7 +169,7 @@ class GioService {
         mountUri: "",
         name: name,
         size: gFileInfo.get_size(),
-        uri: dir.get_child(name).get_uri(),
+        uri: child ? child.get_uri() : dir.get_uri(),
       };
 
       return file;

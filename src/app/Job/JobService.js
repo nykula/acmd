@@ -73,8 +73,9 @@ class JobService {
     /** @type {Button} */
     const toolbarJobs = refService.get("toolbarJobs");
 
-    jobs.set_relative_to(toolbarJobs);
-    jobs.show_all();
+    // FIXME: No set_relative_to in GTK4.
+    // jobs.set_relative_to(toolbarJobs);
+    jobs.show();
   }
 
   /**

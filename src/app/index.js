@@ -2,7 +2,7 @@
 
 require("ts-for-gjs");
 const GLib = imports.gi.GLib;
-const { Application, ApplicationWindow, WindowPosition } = imports.gi.Gtk;
+const { Application, ApplicationWindow } = imports.gi.Gtk;
 const { render } = require("inferno");
 const { Component } = require("inferno");
 const { h } = require("inferno-hyperscript");
@@ -46,7 +46,6 @@ application.connect("startup", () => {
   win.default_width = 800;
   win.default_height = 600;
   win.title = title;
-  win.window_position = WindowPosition.CENTER;
 
   // Dependency injection container.
   const services = new Services(win);
@@ -74,9 +73,8 @@ application.connect("startup", () => {
 });
 
 application.connect("activate", () => {
-  win.show_all();
+  win.show();
   win.set_icon_name("media-floppy");
-  win.set_keep_above(false);
 });
 
 application.run(ARGV);

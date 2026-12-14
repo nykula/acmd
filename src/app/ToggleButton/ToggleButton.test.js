@@ -38,7 +38,7 @@ describe("ToggleButton", () => {
     const instance = new ToggleButton({ active: false, pressedCallback });
     const { node } = setup();
     instance.ref(node);
-    expect(node.connect).toHaveBeenCalledWith("pressed", pressedCallback);
+    expect(node.connect).toHaveBeenCalledWith("clicked", pressedCallback);
   });
 });
 

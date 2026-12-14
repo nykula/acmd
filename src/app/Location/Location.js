@@ -1,4 +1,4 @@
-const { Box, EventBox, Label, StateFlags } = imports.gi.Gtk;
+const { Box, GestureClick, Label, StateFlags } = imports.gi.Gtk;
 const { EllipsizeMode } = imports.gi.Pango;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
@@ -38,7 +38,7 @@ class Location extends Component {
       { box: observable.ref },
     );
 
-    /** @type {EventBox | null} */
+    /** @type {Box | null} */
     this.box = null;
 
     this.unsubscribeSelection = autorun(this.updateSelection);
@@ -55,16 +55,18 @@ class Location extends Component {
   }
 
   /**
-   * @param {EventBox | null} box
+   * @param {Box | null} box
    */
   ref(box) {
     this.box = box;
 
     if (box) {
-      box.connect("button-press-event", () => {
+      const gesture = new GestureClick();
+      gesture.connect("pressed", () => {
         const { setActive } = nullthrows(this.props.panelService);
         setActive(this.props.panelId);
       });
+      box.add_controller(gesture);
     }
   }
 
@@ -87,7 +89,7 @@ class Location extends Component {
     const { location } = getActiveTab(this.props.panelId);
     const label = unescape(location).replace(/\/?$/, "/*");
 
-    return h(EventBox, { ref: this.ref }, [
+    return h(Box, { ref: this.ref }, [
       h(Box, { border_width: 3 }, [
         h(Box, { border_width: 2 }),
         h(Label, {

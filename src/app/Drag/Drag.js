@@ -19,6 +19,9 @@ class Drag {
    * @param {(props: { action: number, uris: string[], x: number, y: number }) => void} callback
    */
   onDrop(callback) {
+    // FIXME: No drag-data-received in GTK4.
+    return this;
+
     this.widget.connect("drag-data-received", (_, ctx, x, y, selectionData) => {
       callback({
         action: ctx.get_selected_action(),
@@ -38,6 +41,9 @@ class Drag {
    * @param {(props: { action: number }) => void} callback
    */
   onEnter(callback) {
+    // FIXME: No drag-leave in GTK4.
+    return this;
+
     this.widget.connect("drag-leave", () => {
       this.didEnter = false;
     });

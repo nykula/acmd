@@ -1,4 +1,4 @@
-const { Box, HSeparator, Orientation, PolicyType, ScrolledWindow } = imports.gi.Gtk;
+const { Box, Orientation, PolicyType, ScrolledWindow, Separator } = imports.gi.Gtk;
 const Directory = require("../Directory/Directory").default;
 const { h } = require("../Gjs/GtkInferno");
 const Location = require("../Location/Location").default;
@@ -20,24 +20,21 @@ function Panel(props) {
         key: "PLACE",
         panelId,
       }),
-      h(PlaceMenu, {
-        key: "PLACE_MENU",
-        panelId,
-      }),
+      // FIXME: PlaceMenu: no MenuItem in GTK4.
       h(TabList, {
         key: "TAB_LIST",
         panelId,
       }),
-      h(HSeparator),
+      h(Separator),
       h(Location, {
         key: "LOCATION",
         panelId,
       }),
-      h(HSeparator),
+      h(Separator),
       h(ScrolledWindow, {
-        expand: true,
         hscrollbar_policy: PolicyType.NEVER,
         key: "DIRECTORY",
+        vexpand: true,
       }, [
         h(Directory, { panelId }),
       ]),

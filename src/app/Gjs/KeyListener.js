@@ -1,5 +1,6 @@
 const Gdk = imports.gi.Gdk;
 const { Event } = Gdk;
+const { EventControllerKey } = imports.gi.Gtk;
 const { autoBind } = require("./autoBind");
 
 class KeyListener {
@@ -8,27 +9,26 @@ class KeyListener {
    */
   constructor(node) {
     autoBind(this, KeyListener.prototype, __filename);
+    this.controller = new EventControllerKey();
     this.node = node;
     this.onKeyPress = undefined;
     this.onKeyRelease = undefined;
     this.pressed = {};
-    this.node.connect("key-press-event", this.handleKeyPress);
-    this.node.connect("key-release-event", this.handleKeyRelease);
+    this.controller.connect("key-pressed", this.handleKeyPress);
+    this.controller.connect("key-released", this.handleKeyRelease);
+    this.node.add_controller(this.controller);
   }
 
   /**
    * @param {any} _
-   * @param {Event} nativeEv
    */
-  handleKeyPress(_, nativeEv) {
-    const keyval = nativeEv.get_keyval()[1];
-
+  handleKeyPress(_, keyval) {
     if (!this.onKeyPress) {
       this.pressed[keyval] = true;
       return false;
     }
 
-    const ev = new Ev(this.pressed, keyval, nativeEv);
+    const ev = new Ev(this.pressed, keyval);
     const result = this.onKeyPress(ev);
     this.pressed[keyval] = true;
 
@@ -37,17 +37,14 @@ class KeyListener {
 
   /**
    * @param {any} _
-   * @param {Event} nativeEv
    */
-  handleKeyRelease(_, nativeEv) {
-    const keyval = nativeEv.get_keyval()[1];
-
+  handleKeyRelease(_, keyval) {
     if (!this.onKeyRelease) {
       this.pressed[keyval] = false;
       return false;
     }
 
-    const ev = new Ev(this.pressed, keyval, nativeEv);
+    const ev = new Ev(this.pressed, keyval);
     const result = this.onKeyRelease(ev);
     this.pressed[keyval] = false;
 
@@ -71,10 +68,8 @@ class Ev {
   /**
    * @param {{ [key: number]: boolean }} pressed
    * @param {number} which
-   * @param {Event} nativeEvent
    */
   constructor(pressed, which, nativeEvent) {
-    this.nativeEvent = nativeEvent;
     this.which = which;
     this.ctrlKey = pressed[Gdk.KEY_Control_L] || pressed[Gdk.KEY_Control_R];
     this.shiftKey = pressed[Gdk.KEY_Shift_L] || pressed[Gdk.KEY_Shift_R];

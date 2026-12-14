@@ -1,4 +1,4 @@
-const { Box, IconSize, Image, Label, ReliefStyle } = imports.gi.Gtk;
+const { Box, IconSize, Image, Label } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { inject, observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
@@ -43,8 +43,8 @@ class TabListItem extends Component {
       h(ToggleButton, {
         active: active,
         can_focus: false,
+        has_frame: false,
         pressedCallback: this.handleClicked,
-        relief: ReliefStyle.NONE,
       }, [
           h(Box, { spacing: 4 }, [
             icon ? (
