@@ -1,23 +1,32 @@
+<!DOCTYPE html>
+<html lang=en>
 <title>Acme Commander</title>
-<style>[href^="#"]:not(:focus):not(:hover) { text-decoration: none; }</style>
+<meta name=viewport content="width=device-width">
+<style>
+[href^="#"]:not(:focus):not(:hover) { text-decoration: none; }
+@media (min-width: 992px) { img { float: left; margin-right: 1em; } }
+@media (max-width: 991px) {
+  h1 { font-size: 1.25em; }
+  img { margin-bottom: 0.5em; }
+  nav { display: flex; flex-wrap: wrap; gap: 0.5em; }
+}
+</style>
 <h1>Orthodox file manager for modern Linux desktop. Two directory panels, SFTP access, familiar keyboard shortcuts.</h1>
 <a href=https://user-images.githubusercontent.com/20999066/32144815-0734201e-bcc7-11e7-86c8-a990a9e7ff1e.png>
-<img alt="Twin panel file manager Acme Commander screenshot" height=101 width=128 src=https://user-images.githubusercontent.com/20999066/32144815-0734201e-bcc7-11e7-86c8-a990a9e7ff1e.png style=float:left;margin-right:1em /></a>
-<p><a href=https://github.com/makepost/acme-commander id=git>GitHub</a>
-<a href=https://github.com/makepost/acme-commander/releases>Download</a>
-<a href=https://github.com/makepost/acme-commander/issues style=color: red;>Report issue</a>
-<a href=https://twitter.com/make_post/with_replies>Tweet feedback</a>
-<a href=https://blogtrottr.com/?subscribe=https://github.com/makepost/acme-commander/commits.atom>Get email</a>
-<a href=https://github.com/makepost/acme-commander/subscription>Follow talk</a>
+<img alt="Twin panel file manager Acme Commander screenshot" height=101 width=128 src=https://user-images.githubusercontent.com/20999066/32144815-0734201e-bcc7-11e7-86c8-a990a9e7ff1e.png /></a>
+<nav>
+<a href=https://github.com/makepost/acme-commander id=git>Source code</a>
+<a href=https://github.com/makepost/acme-commander/issues style=color:red>Report issue</a>
+<a href=https://mastodon.art/@makepost>Write me on Mastodon</a>
 <a href=https://github.com/makepost/acme-commander/blob/master/LICENSE>0BSD license</a>
+</nav>
 <pre style=overflow-y:auto># Ubuntu Desktop 18.04 | <a href=https://github.com/makepost/acme-commander/blob/master/README.md#usage>Something else</a>
 sudo apt update &amp;&amp; sudo apt install git npm python-gtk2
 echo prefix=~/.local &gt;&gt; ~/.npmrc
 npm i -g acme-commander
 acme-commander</pre><hr style=clear:left />
-<script src=https://cdn.polyfill.io/v2/polyfill.js?features=default,fetch></script>
 <script>/** @param {string} path @returns {any} */ function gh(path) {
-  var id = git.href.replace(/^.*\/(.*\/.*)$/, "$1");
+  var id = git.href.replace(/^.*\/(.*\/.*)(\/|$)/, "$1");
   return fetch("https://api.github.com/repos/" + id + path, {
     headers: { Authorization: localStorage.Authorization }
   }).then(function(res) {
@@ -40,7 +49,7 @@ var $s = [gh("/issues?sort=updated")].concat(
   })
 );
 Promise.all($s).then(function(/** @type {any[]} */ res) {
-  var issues = document.createElement("p");
+  var issues = document.createElement("nav");
   issues.textContent = "Issues: ";
   for (var i = 0; i < res[0].length; i++) {
     /** @type {Issue} */ var issue = res[0][i];
