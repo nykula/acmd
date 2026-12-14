@@ -489,7 +489,7 @@ var Require = class {
     }
 
     this.Fun("exports", "require", "module", "__filename", "__dirname",
-      contents,
+      contents.replace(/^#[^\n]+/, ""),
     )(module.exports, require, module, filename, dirname);
 
     if (!this.dependencies[parentFilename]) {
