@@ -1,17 +1,16 @@
 const { Pixbuf }  = imports.gi.GdkPixbuf;
 const { Icon } = imports.gi.Gio;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { ListStore } = require("../List/ListStore");
-const { TabService } = require("../Tab/TabService");
-const { DirectoryFile } = require("./DirectoryFile");
+const { tabService } = require("../Tab/TabService");
+const DirectoryFile = require("./DirectoryFile").default;
 
 /**
  * @typedef IProps
  * @property {number} tabId
- * @property {TabService?} [tabService]
  *
  * @extends Component<IProps>
  */
@@ -26,11 +25,8 @@ class DirectoryFiles extends Component {
 
   render() {
     const tabId = this.props.tabId;
-    const { entities, visibleFiles } =
-      /** @type {TabService} */ (this.props.tabService);
-
-    const files = visibleFiles[tabId];
-    const selected = entities[tabId].selected;
+    const files = tabService.getVisibleFiles(tabId);
+    const selected = tabService.entities[tabId].selected;
 
     return (
       h(ListStore, { cols: DirectoryCols }, files.map((file, index) => {
@@ -54,7 +50,6 @@ const DirectoryCols = [
   { name: "mtime" },
   { name: "mode" },
 ];
-
 exports.DirectoryCols = DirectoryCols;
-exports.DirectoryFiles = DirectoryFiles;
-exports.default = inject("tabService")(observer(DirectoryFiles));
+
+exports.default = observer(DirectoryFiles);

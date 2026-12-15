@@ -1,21 +1,15 @@
 const { File } = imports.gi.Gio;
-const { GioService } = require("../Gio/GioService");
+const { gioService } = require("../Gio/GioService");
 const { autoBind } = require("../Gjs/autoBind");
 
 /**
  * Exchanges URIs with other apps.
  */
 class ClipboardService {
-  /**
-   * @param {{ gioService: GioService }} props
-   */
-  constructor(props) {
+  constructor() {
     this.path = File.new_for_uri(__dirname)
       .resolve_relative_path("../../../bin/clipboard.py")
       .get_uri();
-
-    this.props = props;
-
     autoBind(this, ClipboardService.prototype, __filename);
   }
 
@@ -25,7 +19,6 @@ class ClipboardService {
    * @param {string[]} uris
    */
   copy(uris) {
-    const { gioService } = this.props;
     gioService.communicate([this.path, "copy"].concat(uris));
   }
 
@@ -35,7 +28,6 @@ class ClipboardService {
    * @param {string[]} uris
    */
   cut(uris) {
-    const { gioService } = this.props;
     gioService.communicate([this.path, "cut"].concat(uris));
   }
 
@@ -45,9 +37,8 @@ class ClipboardService {
    * @param {(error?: Error, text?: string) => void} callback
    */
   paste(callback) {
-    const { gioService } = this.props;
     gioService.communicate([this.path, "paste"], callback);
   }
 }
 
-exports.ClipboardService = ClipboardService;
+exports.clipboardService = new ClipboardService();

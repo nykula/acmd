@@ -50,4 +50,4 @@ class RefService {
   }
 }
 
-exports.RefService = RefService;
+exports.refService = new RefService();

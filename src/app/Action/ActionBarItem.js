@@ -1,15 +1,14 @@
 const { Button } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const ActionBarRm = require("./ActionBarRm").default;
-const { ActionService } = require("./ActionService");
+const { actionService } = require("./ActionService");
 
 /**
  * @typedef IProps
  * @property {{ id: string, label: string, shortcut: string }} action
- * @property {ActionService?} [actionService]
  *
  * @extends Component<IProps>
  */
@@ -26,12 +25,9 @@ class ActionBarItem extends Component {
    * @param {Button | null} button
    */
   ref(button) {
-    if (!button) {
-      return;
+    if (button) {
+      button.connect("clicked", actionService.get(this.props.action.id).handler);
     }
-
-    const { get } = /** @type {ActionService} */ (this.props.actionService);
-    button.connect("clicked", get(this.props.action.id).handler);
   }
 
   render() {
@@ -53,5 +49,4 @@ class ActionBarItem extends Component {
   }
 }
 
-exports.ActionBarItem = ActionBarItem;
-exports.default = inject("actionService")(observer(ActionBarItem));
+exports.default = observer(ActionBarItem);

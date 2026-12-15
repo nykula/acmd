@@ -7,25 +7,22 @@ const {
   Label,
 } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
 const { Place } = require("../../domain/Place/Place");
 const { Drag } = require("../Drag/Drag");
 const { GioIcon } = require("../Gio/GioIcon");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { JobService } = require("../Job/JobService");
+const { jobService } = require("../Job/JobService");
 const { MouseEvent } = require("../Mouse/MouseEvent");
-const { PanelService } = require("../Panel/PanelService");
-const { PlaceService } = require("../Place/PlaceService");
+const { panelService } = require("../Panel/PanelService");
+const { placeService } = require("../Place/PlaceService");
 
 /**
  * @typedef IProps
- * @property {JobService?} [jobService]
  * @property {number} panelId
  * @property {Place} place
- * @property {PanelService?} [panelService]
- * @property {PlaceService?} [placeService]
  *
  * @extends Component<IProps>
  */
@@ -47,22 +44,16 @@ class PlaceEntry extends Component {
    * @param {{ action: number, uris: string[] }} ev
    */
   handleDrop(ev) {
-    const { run } = nullthrows(this.props.jobService);
-    const { refresh } = nullthrows(this.props.panelService);
-
-    run({
+    jobService.run({
       destUri: nullthrows(this.props.place.rootUri),
       type: ev.action === DragAction.MOVE ? "mv" : "cp",
       uris: ev.uris,
-    }, refresh);
+    }, panelService.refresh);
   }
 
   handleMenu() {
-    const { menus, select } = nullthrows(this.props.placeService);
-    const menu = nullthrows(menus[this.props.panelId]);
-
-    select(this.props.place);
-
+    const menu = nullthrows(placeService.menus[this.props.panelId]);
+    placeService.select(this.props.place);
     menu.popup_at_widget(
       nullthrows(this.button),
       Gravity.CENTER,
@@ -82,12 +73,8 @@ class PlaceEntry extends Component {
     this.button = button;
 
     button.connect("clicked", () => {
-      const { openPlace } = nullthrows(this.props.panelService);
-      const { popovers } = nullthrows(this.props.placeService);
-      const popover = nullthrows(popovers[this.props.panelId]);
-
-      openPlace(this.props.panelId, this.props.place);
-      popover.hide();
+      panelService.openPlace(this.props.panelId, this.props.place);
+      nullthrows(placeService.popovers[this.props.panelId]).hide();
     });
 
     new Drag(button).onDrop(this.handleDrop);
@@ -101,14 +88,12 @@ class PlaceEntry extends Component {
 
   render() {
     const { place } = this.props;
-    const { status } =
-      /** @type {PlaceService} */ (this.props.placeService);
 
     return (
       h(Button, {
         has_frame: false,
         ref: this.ref,
-        tooltip_text: status(place),
+        tooltip_text: placeService.status(place),
       }, [
         h(Box, { spacing: 4 }, [
           h(Image, {
@@ -123,5 +108,4 @@ class PlaceEntry extends Component {
   }
 }
 
-exports.PlaceEntry = PlaceEntry;
-exports.default = inject("jobService", "panelService", "placeService")(observer(PlaceEntry));
+exports.default = observer(PlaceEntry);

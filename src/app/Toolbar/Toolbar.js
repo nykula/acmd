@@ -1,11 +1,11 @@
 const { Box, IconSize, Image, Orientation, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
-const { ActionService } = require("../Action/ActionService");
+const { actionService } = require("../Action/ActionService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { TabService } = require("../Tab/TabService");
+const { tabService } = require("../Tab/TabService");
 const ToggleButton = require("../ToggleButton/ToggleButton").default;
 const ToolbarJobs = require("./ToolbarJobs").default;
 
@@ -67,13 +67,6 @@ const items = [
   "jobs",
 ];
 
-/**
- * @typedef IProps
- * @property {ActionService?} [actionService]
- * @property {TabService?} [tabService]
- *
- * @extends Component<IProps>
- */
 class Toolbar extends Component {
   /**
    * @param {IProps} props
@@ -84,9 +77,6 @@ class Toolbar extends Component {
   }
 
   render() {
-    const actionService = nullthrows(this.props.actionService);
-    const tabService = nullthrows(this.props.tabService);
-
     return (
       h(Box, items.map(item => {
         if (item === "jobs-") {
@@ -141,5 +131,4 @@ class Toolbar extends Component {
   }
 }
 
-exports.Toolbar = Toolbar;
-exports.default = inject("actionService", "tabService")(observer(Toolbar));
+exports.default = observer(Toolbar);

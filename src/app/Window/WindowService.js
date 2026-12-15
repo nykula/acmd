@@ -1,29 +1,22 @@
 const Gtk = imports.gi.Gtk;
 const { Window } = Gtk;
+const nullthrows = require("nullthrows");
 const { autoBind } = require("../Gjs/autoBind");
-const { PanelService } = require("../Panel/PanelService");
-const { PlaceService } = require("../Place/PlaceService");
-const { TabService } = require("../Tab/TabService");
+const { panelService } = require("../Panel/PanelService");
+const { placeService } = require("../Place/PlaceService");
+const { tabService } = require("../Tab/TabService");
 
 class WindowService {
-  /**
-   * @typedef IProps
-   * @property {PanelService?} [panelService]
-   * @property {PlaceService?} [placeService]
-   * @property {TabService?} [tabService]
-   * @property {Window?} [window]
-   *
-   * @param {IProps} props
-   */
   constructor(props) {
     this.Gtk = Gtk;
-    this.props = props;
+    /** @type {Window | undefined} */
+    this.win = undefined;
 
     autoBind(this, WindowService.prototype, __filename);
   }
 
   exit() {
-    const window = /** @type {Window} */ (this.props.window);
+    const window = /** @type {Window} */ (this.win);
     window.destroy();
   }
 
@@ -37,15 +30,13 @@ class WindowService {
   }
 
   refresh() {
-    const { panelService, placeService } = this.props;
-    (/** @type {PanelService} */ (panelService)).refresh();
-    (/** @type {PlaceService} */ (placeService)).refresh();
+    panelService.refresh();
+    placeService.refresh();
   }
 
   showHidSys() {
-    const tabService = /** @type {TabService} */ (this.props.tabService);
     tabService.showHidSys = !tabService.showHidSys;
   }
 }
 
-exports.WindowService = WindowService;
+exports.windowService = new WindowService();

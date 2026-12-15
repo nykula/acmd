@@ -1,14 +1,13 @@
 const { Box, Image, Label, MenuItem } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { h } = require("../Gjs/GtkInferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
-const { GioService } = require("../Gio/GioService");
+const { gioService } = require("../Gio/GioService");
 const { FileHandler } = require("../../domain/File/FileHandler");
 
 /**
  * @typedef IProps
- * @property {GioService?} [gioService]
  * @property {FileHandler} handler
  * @property {number} iconSize
  * @property {string[]} uris
@@ -25,8 +24,7 @@ class CtxMenuHandler extends Component {
   }
 
   handleActivate() {
-    const { launch } = /** @type {GioService} */ (this.props.gioService);
-    launch(this.props.handler, this.props.uris);
+    gioService.launch(this.props.handler, this.props.uris);
   }
 
   /**
@@ -55,5 +53,4 @@ class CtxMenuHandler extends Component {
   }
 }
 
-exports.CtxMenuHandler = CtxMenuHandler;
-exports.default = inject("gioService")(observer(CtxMenuHandler));
+exports.default = observer(CtxMenuHandler);

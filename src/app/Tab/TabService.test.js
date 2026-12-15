@@ -1,15 +1,13 @@
 const { FileType } = imports.gi.Gio;
-const expect = require("expect");
 const { toJS } = require("mobx");
 const { File } = require("../../domain/File/File");
-const { GioService } = require("../Gio/GioService");
-const { EmptyProps } = require("../Test/Test");
-const { TabService } = require("./TabService");
+const { gioService } = require("../Gio/GioService");
+const { EmptyProps, expect } = require("../Test/Test");
+const { tabService } = require("./TabService");
 
 describe("TabService", () => {
   it("saves cursor", () => {
-    const tabService = new TabService(EmptyProps);
-
+    const originalEntities = tabService.entities;
     tabService.entities[1].cursor = 0;
     tabService.entities[1].selected = [];
 
@@ -19,22 +17,24 @@ describe("TabService", () => {
     });
 
     expect(tabService.entities[1].cursor).toEqual(2);
+
+    tabService.entities = originalEntities;
   });
 
   it("saves selected", () => {
-    const tabService = new TabService(EmptyProps);
-
+    const originalEntities = tabService.entities;
     tabService.entities[1].cursor = 0;
     tabService.entities[1].selected = [];
 
     tabService.selected(1, [3, 4, 5]);
 
     expect(tabService.entities[1].selected.slice()).toEqual([3, 4, 5]);
+
+    tabService.entities = originalEntities;
   });
 
   it("sets files, adjusting selected and cursor if fewer", () => {
-    const tabService = new TabService(EmptyProps);
-
+    const originalEntities = tabService.entities;
     tabService.entities[0] = {
       cursor: 2,
       files: [0, 1, 2].map(i => ({
@@ -73,11 +73,12 @@ describe("TabService", () => {
 
     expect(tabService.entities[0].cursor).toBe(1);
     expect(tabService.entities[0].selected.slice()).toEqual([0, 1]);
+
+    tabService.entities = originalEntities;
   });
 
   it("sets files, not crashing if handling zero", () => {
-    const tabService = new TabService(EmptyProps);
-
+    const originalEntities = tabService.entities;
     tabService.entities[0] = {
       cursor: 2,
       files: [0, 1, 2].map(i => ({
@@ -105,11 +106,12 @@ describe("TabService", () => {
 
     expect(tabService.entities[0].cursor).toBe(0);
     expect(tabService.entities[0].selected.length).toBe(0);
+
+    tabService.entities = originalEntities;
   });
 
   it("sorts files in tab", () => {
-    const tabService = new TabService(EmptyProps);
-
+    const originalEntities = tabService.entities;
     tabService.entities[0].cursor = 0;
     tabService.entities[0].files = [
       ["..", 9, 1029],
@@ -225,11 +227,12 @@ describe("TabService", () => {
       "usb.ids",
       "magic.mgc",
     ]);
+
+    tabService.entities = originalEntities;
   });
 
   it("ignores dots in dir names when sorting by ext", () => {
-    const tabService = new TabService(EmptyProps);
-
+    const originalEntities = tabService.entities;
     tabService.entities[0].cursor = 0;
     tabService.entities[0].files = [
       "n.w.a",
@@ -260,10 +263,12 @@ describe("TabService", () => {
       "n.w.a",
       "b.g knocc out & dresta",
     ]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects glob", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -287,10 +292,12 @@ describe("TabService", () => {
     });
 
     expect(tab.selected.slice()).toEqual([1, 3]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects glob, noop if empty pattern", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -314,10 +321,12 @@ describe("TabService", () => {
     });
 
     expect(tab.selected.slice()).toEqual([1, 3]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects glob, excluding dotdot", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -339,10 +348,12 @@ describe("TabService", () => {
     });
 
     expect(tab.selected.slice()).toEqual([1, 2]);
+
+    tabService.entities = originalEntities;
   });
 
   it("inverts", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -363,10 +374,12 @@ describe("TabService", () => {
     tabService.invert(0);
 
     expect(tab.selected.slice()).toEqual([0, 2, 4, 5]);
+
+    tabService.entities = originalEntities;
   });
 
   it("inverts, excluding dotdot", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -386,10 +399,12 @@ describe("TabService", () => {
     tabService.invert(0);
 
     expect(tab.selected.slice()).toEqual([1]);
+
+    tabService.entities = originalEntities;
   });
 
   it("deselects glob", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -413,10 +428,12 @@ describe("TabService", () => {
     });
 
     expect(tab.selected.slice()).toEqual([0, 2, 4]);
+
+    tabService.entities = originalEntities;
   });
 
   it("deselects glob, noop if empty pattern", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -440,10 +457,12 @@ describe("TabService", () => {
     });
 
     expect(tab.selected.slice()).toEqual([0, 2, 4]);
+
+    tabService.entities = originalEntities;
   });
 
   it("deselects all", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -464,10 +483,12 @@ describe("TabService", () => {
     tabService.deselectAll(0);
 
     expect(tab.selected.length).toBe(0);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects all", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -486,10 +507,12 @@ describe("TabService", () => {
     tabService.selectAll(0);
 
     expect(tab.selected.slice()).toEqual([0, 1, 2, 3, 4, 5]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects all, excluding dotdot", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
     const tab = tabService.entities[0];
 
     tab.files = [
@@ -507,10 +530,12 @@ describe("TabService", () => {
     tabService.selectAll(0);
 
     expect(tab.selected.slice()).toEqual([1, 2, 3]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects diff, empty selected if all equal", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
 
     const tab = tabService.entities[0];
     tab.files = [new File()];
@@ -522,10 +547,12 @@ describe("TabService", () => {
 
     expect(tab.selected.length).toBe(0);
     expect(tab1.selected.length).toBe(0);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects diff, comparing name", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
 
     const tab = tabService.entities[0];
     tab.files = [new File()];
@@ -539,10 +566,12 @@ describe("TabService", () => {
 
     expect(tab.selected.slice()).toEqual([0]);
     expect(tab1.selected.slice()).toEqual([0]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects diff, comparing mtime", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
 
     const tab = tabService.entities[0];
     tab.files = [new File()];
@@ -556,10 +585,12 @@ describe("TabService", () => {
 
     expect(tab.selected.slice()).toEqual([0]);
     expect(tab1.selected.slice()).toEqual([0]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects diff, comparing size", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
 
     const tab = tabService.entities[0];
     tab.files = [new File()];
@@ -573,10 +604,12 @@ describe("TabService", () => {
 
     expect(tab.selected.slice()).toEqual([0]);
     expect(tab1.selected.slice()).toEqual([0]);
+
+    tabService.entities = originalEntities;
   });
 
   it("selects diff, skipping dotdot", () => {
-    const tabService = new TabService(EmptyProps);
+    const originalEntities = tabService.entities;
 
     const tab = tabService.entities[0];
     tab.files = [new File()];
@@ -592,6 +625,8 @@ describe("TabService", () => {
 
     expect(tab.selected.length).toBe(0);
     expect(tab1.selected.length).toBe(0);
+
+    tabService.entities = originalEntities;
   });
 
   it("lists files", () => {
@@ -650,16 +685,14 @@ describe("TabService", () => {
       }),
     };
 
+    const originalGio = gioService.Gio;
     /** @type {any} */
     const Gio = {
       File: {
         new_for_uri: () => dirGFile,
       },
     };
-
-    const tabService = new TabService({
-      gioService: new GioService(Gio),
-    });
+    gioService.Gio = Gio;
 
     tabService.ls(0, "file:///tmp");
 
@@ -691,5 +724,7 @@ describe("TabService", () => {
         uri: "file:///tmp/?@$/@!#$/*@!)(#</>E",
       },
     ]);
+
+    gioService.Gio = originalGio;
   });
 });

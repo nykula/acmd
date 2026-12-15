@@ -7,13 +7,11 @@
   "author": "Denys Nykula <nykula@ukr.net>",
   "license": "0BSD",
   "devDependencies": {
-    "expect": "^30.5.2",
     "ts-for-gjs": "git+https://github.com/sammydre/ts-for-gjs.git#783ae88c303b5c15bca7b394faad22e93cc86b57",
     "typescript": "^3.6.3"
   },
   "dependencies": {
     "@types/async": "^3.0.2",
-    "@types/expect": "^1.20.4",
     "@types/lodash": "^4.14.141",
     "@types/mocha": "^5.2.7",
     "@types/node": "^12.7.9",
@@ -25,7 +23,6 @@
     "inferno-mobx": "^7.3.1",
     "lodash": "^4.17.15",
     "mobx": "^5.14.0",
-    "nextstep-plist": "^0.4.1",
     "nullthrows": "^1.1.1",
     "url-parse": "^1.4.7",
     "util": "^0.12.1"

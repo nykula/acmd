@@ -9,12 +9,10 @@ const { noop } = require("lodash");
 const { autoBind } = require("../Gjs/autoBind");
 
 class DialogService {
-  /**
-   * @param {Window} win
-   */
   constructor(win) {
     autoBind(this, DialogService.prototype, __filename);
-    this.win = win;
+    /** @type {Window | undefined} */
+    this.win = undefined;
     this.Entry = Entry;
     this.MessageDialog = MessageDialog;
   }
@@ -112,4 +110,4 @@ class DialogService {
   }
 }
 
-exports.DialogService = DialogService;
+exports.dialogService = new DialogService();

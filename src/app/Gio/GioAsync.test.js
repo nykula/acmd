@@ -1,6 +1,6 @@
 const { PRIORITY_DEFAULT } = imports.gi.GLib;
-const expect = require("expect");
 const { GioAsync } = require("./GioAsync");
+const { expect } = require("../Test/Test");
 
 describe("GioAsync", () => {
   it("wraps _async and _finish into node-style callback", () => {

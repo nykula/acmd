@@ -1,85 +1,64 @@
 const { File } = imports.gi.Gio;
 const nullthrows = require("nullthrows").default;
-const { DialogService } = require("../Dialog/DialogService");
+const { dialogService } = require("../Dialog/DialogService");
 const { autoBind } = require("../Gjs/autoBind");
-const { JobService } = require("../Job/JobService");
-const { PanelService } = require("../Panel/PanelService");
-const { SelectService } = require("../Select/SelectService");
-const { UriService } = require("../Uri/UriService");
+const { jobService } = require("../Job/JobService");
+const { panelService } = require("../Panel/PanelService");
+const { selectService } = require("../Select/SelectService");
+const { uriService } = require("../Uri/UriService");
 
 /**
  * Copies and moves files between panels.
  */
 class OppositeService {
-  /**
-   * @typedef IProps
-   * @property {DialogService?} [dialogService]
-   * @property {JobService?} [jobService]
-   * @property {PanelService?} [panelService]
-   * @property {SelectService?} [selectService]
-   * @property {UriService?} [uriService]
-   *
-   * @param {IProps} props
-   */
-  constructor(props) {
-    this.props = props;
+  constructor() {
     autoBind(this, OppositeService.prototype, __filename);
   }
 
   cp() {
-    const { alert, prompt } = nullthrows(this.props.dialogService);
-    const { run } = nullthrows(this.props.jobService);
-    const { refresh } = nullthrows(this.props.panelService);
-    const { normalize } = nullthrows(this.props.uriService);
-
     const { destUri, uris, urisStr } = this.getUris();
 
     if (!uris.length) {
-      alert("Select a file.");
+      dialogService.alert("Select a file.");
       return;
     }
 
-    prompt(`Copy ${urisStr} to:`, destUri, finalDestUri => {
+    dialogService.prompt(`Copy ${urisStr} to:`, destUri, finalDestUri => {
       if (!finalDestUri) {
         return;
       }
 
-      run(
+      jobService.run(
         {
-          destUri: normalize(finalDestUri),
+          destUri: uriService.normalize(finalDestUri),
           type: "cp",
           uris,
         },
-        refresh,
+        panelService.refresh,
       );
     });
   }
 
   mv() {
-    const { alert, prompt } = nullthrows(this.props.dialogService);
-    const { normalize } = nullthrows(this.props.uriService);
-    const { run } = nullthrows(this.props.jobService);
-    const { refresh } = nullthrows(this.props.panelService);
-
     const { destUri, uris, urisStr } = this.getUris();
 
     if (!uris.length) {
-      alert("Select a file.");
+      dialogService.alert("Select a file.");
       return;
     }
 
-    prompt(`Move ${urisStr} to:`, destUri, finalDestUri => {
+    dialogService.prompt(`Move ${urisStr} to:`, destUri, finalDestUri => {
       if (!finalDestUri) {
         return;
       }
 
-      run(
+      jobService.run(
         {
-          destUri: normalize(finalDestUri),
+          destUri: uriService.normalize(finalDestUri),
           type: "mv",
           uris,
         },
-        refresh,
+        panelService.refresh,
       );
     });
   }
@@ -90,14 +69,8 @@ class OppositeService {
    * @private
    */
   getDest() {
-    const { activeId, getActiveTab } = nullthrows(this.props.panelService);
-    const { getFiles } = nullthrows(this.props.selectService);
-
-    const destPanelId = activeId === 0 ? 1 : 0;
-    const { location } = getActiveTab(destPanelId);
-
-    const gFile = File.new_for_uri(location);
-    const files = getFiles();
+    const gFile = File.new_for_uri(panelService.getActiveTab(panelService.activeId === 0 ? 1 : 0).location);
+    const files = selectService.getFiles();
 
     return files.length === 1
       ? gFile.get_child(files[0].name).get_uri()
@@ -110,12 +83,9 @@ class OppositeService {
    * @private
    */
   getUris() {
-    const { unescape } = nullthrows(this.props.uriService);
-    const { formatUris, getUris } = nullthrows(this.props.selectService);
-
-    const destUri = unescape(this.getDest());
-    const uris = getUris();
-    const urisStr = formatUris();
+    const destUri = uriService.unescape(this.getDest());
+    const uris = selectService.getUris();
+    const urisStr = selectService.formatUris();
 
     return {
       destUri,
@@ -125,4 +95,4 @@ class OppositeService {
   }
 }
 
-exports.OppositeService = OppositeService;
+exports.oppositeService = new OppositeService();

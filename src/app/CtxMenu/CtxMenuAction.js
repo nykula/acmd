@@ -1,13 +1,12 @@
 const { Box, Image, Label, MenuItem } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
-const { ActionService } = require("../Action/ActionService");
+const { observer } = require("inferno-mobx");
+const { actionService } = require("../Action/ActionService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 
 /**
  * @typedef IProps
- * @property {ActionService?} [actionService]
  * @property {string} icon
  * @property {number} iconSize
  * @property {string} id
@@ -29,8 +28,7 @@ class CtxMenuAction extends Component {
    */
   ref(menuItem) {
     if (menuItem) {
-      const { get } = /** @type {ActionService} */ (this.props.actionService);
-      menuItem.connect("activate", get(this.props.id).handler);
+      menuItem.connect("activate", actionService.get(this.props.id).handler);
     }
   }
 
@@ -47,5 +45,4 @@ class CtxMenuAction extends Component {
   }
 }
 
-exports.CtxMenuAction = CtxMenuAction;
-exports.default = inject("actionService")(observer(CtxMenuAction));
+exports.default = observer(CtxMenuAction);

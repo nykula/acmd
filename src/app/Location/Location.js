@@ -1,7 +1,7 @@
 const { Box, GestureClick, Label, StateFlags } = imports.gi.Gtk;
 const { EllipsizeMode } = imports.gi.Pango;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const {
   action,
   autorun,
@@ -12,14 +12,12 @@ const {
 const nullthrows = require("nullthrows").default;
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { PanelService } = require("../Panel/PanelService");
-const { UriService } = require("../Uri/UriService");
+const { panelService } = require("../Panel/PanelService");
+const { uriService } = require("../Uri/UriService");
 
 /**
  * @typedef IProps
  * @property {number} panelId
- * @property {PanelService?} [panelService]
- * @property {UriService?} [uriService]
  *
  * @extends Component<IProps>
  */
@@ -49,9 +47,7 @@ class Location extends Component {
   }
 
   isActive() {
-    const { activeId } = nullthrows(this.props.panelService);
-
-    return activeId === this.props.panelId;
+    return panelService.activeId === this.props.panelId;
   }
 
   /**
@@ -63,8 +59,7 @@ class Location extends Component {
     if (box) {
       const gesture = new GestureClick();
       gesture.connect("pressed", () => {
-        const { setActive } = nullthrows(this.props.panelService);
-        setActive(this.props.panelId);
+        panelService.setActive(this.props.panelId);
       });
       box.add_controller(gesture);
     }
@@ -83,11 +78,8 @@ class Location extends Component {
   }
 
   render() {
-    const { getActiveTab } = nullthrows(this.props.panelService);
-    const { unescape } = nullthrows(this.props.uriService);
-
-    const { location } = getActiveTab(this.props.panelId);
-    const label = unescape(location).replace(/\/?$/, "/*");
+    const { location } = panelService.getActiveTab(this.props.panelId);
+    const label = uriService.unescape(location).replace(/\/?$/, "/*");
 
     return h(Box, { ref: this.ref }, [
       h(Box, { border_width: 3 }, [
@@ -105,5 +97,4 @@ decorate(Location, {
   ref: action,
 });
 
-exports.Location = Location;
-exports.default = inject("panelService", "uriService")(observer(Location));
+exports.default = observer(Location);

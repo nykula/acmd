@@ -1,5 +1,5 @@
-const expect = require("expect");
 const { MenuItemWithSubmenu } = require("./MenuItemWithSubmenu");
+const { expect } = require("../Test/Test");
 
 describe("MenuItemWithSubmenu", () => {
   it("associates new gtkdom menu with a gtk menu item", () => {

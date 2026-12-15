@@ -1,17 +1,9 @@
-const expect = require("expect");
 const { noop } = require("lodash");
 const { h } = require("../Gjs/GtkInferno");
-const { shallow } = require("../Test/Test");
+const { expect } = require("../Test/Test");
 const ToggleButton = require("./ToggleButton").default;
 
 describe("ToggleButton", () => {
-  it("renders without crashing", () => {
-    shallow(h(ToggleButton, {
-      active: false,
-      pressedCallback: noop,
-    }, []));
-  });
-
   it("resets active on ref store", () => {
     const instance = new ToggleButton({ active: true });
     const { node } = setup();

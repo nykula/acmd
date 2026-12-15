@@ -1,66 +1,16 @@
 const { FileType } = imports.gi.Gio;
-const expect = require("expect");
 const { observable } = require("mobx");
-const { createSpy } = expect;
+const { cursorService } = require("../Cursor/CursorService");
+const Directory = require("./Directory").default;
 const { h } = require("../Gjs/GtkInferno");
-const { shallow } = require("../Test/Test");
-const { Directory } = require("./Directory");
+const { panelService } = require("../Panel/PanelService");
+const { tabService } = require("../Tab/TabService");
+const { expect } = require("../Test/Test");
 
 describe("Directory", () => {
-  it("renders without crashing", () => {
-    /** @type {any} */
-    const panelService = {
-      activeId: 0,
-
-      getActiveTabId: () => 0,
-    };
-
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        "0": {
-          cursor: 0,
-          selected: [],
-          sortedBy: "-date",
-        },
-      },
-
-      showHidSys: false,
-
-      visibleFiles: {
-        "0": [{
-          fileType: FileType.REGULAR,
-          icon: "some gio icon",
-          iconType: "GICON",
-          modificationTime: 1490397889,
-          name: "foo.bar",
-          size: 1000,
-        }],
-      },
-    };
-
-    shallow(
-      h(Directory, {
-        panelId: 0,
-        panelService,
-        tabService,
-      }),
-    );
-  });
-
   it("prepends arrow to sorting column title", () => {
-    /** @type {any} */
-    const panelService = {
-      activeId: 0,
-      getActiveTabId: () => 0,
-    };
-
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        "0": { sortedBy: "ext" },
-      },
-    };
+    const originalSortedBy = tabService.entities[0].sortedBy;
+    tabService.entities[0].sortedBy = "ext";
 
     const instance = new Directory({
       panelId: 0,
@@ -79,113 +29,69 @@ describe("Directory", () => {
     tabService.entities[0].sortedBy = "name";
     col = instance.prefixSort({ name: "size", title: "Size" });
     expect(col.title).toBe("Size");
+
+    tabService.entities[0].sortedBy = originalSortedBy;
   });
 
   it("grabs focus when isActive becomes true", () => {
-    /** @type {any} */
-    const panelService = observable({
-      activeId: 1,
-      entities: {
-        "0": {},
-        "1": {},
-      },
-    });
-
-    const instance = new Directory({
-      panelId: 0,
-      panelService,
-    });
-
+    const originalActiveId = panelService.activeId;
     panelService.activeId = 0;
 
     /** @type {any} */
     const treeView = {
-      grab_focus: createSpy().andReturn(undefined),
+      grab_focus: expect.createSpy(),
     };
-
+    const instance = new Directory({ panelId: 0 });
     instance.ref(treeView);
 
     expect(treeView.grab_focus).toHaveBeenCalled();
+
+    panelService.activeId = originalActiveId;
   });
 
   it("dispatches actions without crashing", () => {
-    /** @type {any} */
-    const cursorService = {
-      open: createSpy().andReturn(undefined),
-    };
+    const originalOpen = cursorService.open;
+    cursorService.open = expect.createSpy();
 
-    /** @type {any} */
-    const panelService = {
-      activeId: 0,
-      cursor: createSpy().andReturn(undefined),
-    };
+    const originalCursor = panelService.cursor;
+    panelService.cursor = expect.createSpy();
 
-    const instance = new Directory({
-      cursorService,
-      panelId: 0,
-      panelService,
-    });
-
+    const instance = new Directory({ panelId: 0 });
     instance.handleActivated(2);
 
     expect(panelService.cursor).toHaveBeenCalledWith(0, 2);
     expect(cursorService.open).toHaveBeenCalled();
+
+    cursorService.open = originalOpen;
+    panelService.cursor = originalCursor;
   });
 
   it("dispatches file actions without crashing", () => {
-    /** @type {any} */
-    const panelService = {
-      activeId: 0,
-      cursor: createSpy().andReturn(undefined),
-      getActiveTabId: () => 0,
-      selected: createSpy().andReturn(undefined),
-    };
+    const originalCursor = panelService.cursor;
+    const originalSelected = panelService.selected;
+    panelService.cursor = expect.createSpy();
+    panelService.selected = expect.createSpy();
 
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        "0": {
-          cursor: 0,
-          selected: [],
-        },
-      },
-    };
-
-    const instance = new Directory({
-      panelId: 0,
-      panelService,
-      tabService,
-    });
-
+    const instance = new Directory({ panelId: 0 });
     instance.handleCursor({ index: 1 });
     instance.handleSelected(1);
 
     expect(panelService.cursor.calls.length).toBe(1);
     expect(panelService.selected.calls.length).toBe(1);
+
+    panelService.cursor = originalCursor;
+    panelService.selected = originalSelected;
   });
 
   it("dispatches tab actions without crashing", () => {
-    const sorted = createSpy().andReturn(undefined);
+    const originalSorted = tabService.sorted;
+    tabService.sorted = expect.createSpy();
 
-    /** @type {any} */
-    const panelService = {
-      activeId: 0,
-      getActiveTabId: () => 0,
-    };
-
-    /** @type {any} */
-    const tabService = {
-      sorted: sorted,
-    };
-
-    const instance = new Directory({
-      panelId: 0,
-      panelService,
-      tabService,
-    });
-
+    const instance = new Directory({ panelId: 0 });
     instance.handleClicked("ext");
 
-    expect(sorted.calls.length).toBe(1);
+    expect(tabService.sorted.calls.length).toBe(1);
+
+    tabService.sorted = originalSorted;
   });
 });

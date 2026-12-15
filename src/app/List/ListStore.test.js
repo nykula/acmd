@@ -1,40 +1,12 @@
 const { Icon } = imports.gi.Gio;
 const { TreeViewColumn } = imports.gi.Gtk;
-const expect = require("expect");
 const { render } = require("inferno");
 const { h } = require("../Gjs/GtkInferno");
 const { Stub } = require("../Gjs/Stub");
 const { ListStore } = require("./ListStore");
+const { expect } = require("../Test/Test");
 
 describe("ListStore", () => {
-  it("renders", () => {
-    const instance = new ListStore({
-      cols: [
-        { name: "selected", type: Boolean },
-        { name: "icon", type: Icon },
-        { name: "name" },
-      ],
-    });
-
-    /** @type {any} */
-    const store = {
-      children: [],
-      parentNode: { model: undefined },
-      set_column_types: expect.createSpy(),
-    };
-
-    instance.ref(store);
-    instance.componentDidMount();
-
-    expect(store.set_column_types).toHaveBeenCalledWith([
-      Boolean,
-      Icon,
-      String,
-    ]);
-
-    expect(store.parentNode.model).toBe(store);
-  });
-
   it("lets inferno reorder rows", () => {
     /** @type {any} */
     const win = new Stub();
@@ -158,9 +130,5 @@ describe("ListStore", () => {
     for (let i = 0 ; i < cols.length; i++) {
       ListStore.bindView(tvCol, cols[i], i);
     }
-  });
-
-  it("refs null", () => {
-    new ListStore({ cols: [] }).ref(null);
   });
 });

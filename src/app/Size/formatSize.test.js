@@ -1,5 +1,5 @@
-const expect = require("expect");
 const formatSize = require("./formatSize").default;
+const { expect } = require("../Test/Test");
 
 describe("formatSize", () => {
   it("formats size as 1 M, 23 k, 456 B", () => {

@@ -1,37 +1,26 @@
 const { Box, Label } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { computed, decorate } = require("mobx");
 const { File } = require("../../domain/File/File");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { PanelService } = require("../Panel/PanelService");
+const { panelService } = require("../Panel/PanelService");
 const formatSize = require("../Size/formatSize").default;
-const { TabService } = require("../Tab/TabService");
+const { tabService } = require("../Tab/TabService");
 
 /**
  * @typedef IProps
  * @property {number} panelId
- * @property {PanelService?} [panelService]
- * @property {TabService?} [tabService]
  *
  * @extends Component<IProps>
  */
 class Stats extends Component {
   get data() {
     const { panelId } = this.props;
-
-    const { getActiveTabId } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    const { entities, visibleFiles } =
-        /** @type {TabService} */ (this.props.tabService);
-
-    const tabId = getActiveTabId(panelId);
-    const tab = entities[tabId];
-
-    const files = visibleFiles[tabId];
-    const selected = tab.selected;
+    const tabId = panelService.getActiveTabId(panelId);
+    const files = tabService.getVisibleFiles(tabId);
+    const { selected } = tabService.entities[tabId];
 
     return {
       selectedCount: selected.length,
@@ -68,8 +57,7 @@ decorate(Stats, {
   data: computed,
 });
 
-exports.Stats = Stats;
-exports.default = inject("panelService", "tabService")(observer(Stats));
+exports.default = observer(Stats);
 
 exports.TotalSize = TotalSize;
 /**

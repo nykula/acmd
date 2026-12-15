@@ -38,4 +38,4 @@ class UriService {
   }
 }
 
-exports.UriService = UriService;
+exports.uriService = new UriService();

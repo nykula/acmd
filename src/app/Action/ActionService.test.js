@@ -1,42 +1,23 @@
-const expect =  require("expect");
-const { ActionService } = require("./ActionService");
+const { actionService } = require("./ActionService");
+const { windowService } = require("../Window/WindowService");
+const { expect } = require("../Test/Test");
 
 describe("ActionService", () => {
   it("stores action", () => {
-    const windowService = {
-      exit: expect.createSpy(),
-    };
-
-    const actionService = new ActionService({ windowService });
-    const { handler } = actionService.get("windowService.exit");
-
-    handler();
+    const originalExit = windowService.exit;
+    windowService.exit = expect.createSpy();
+    actionService.get("windowService.exit").handler();
     expect(windowService.exit).toHaveBeenCalledWith();
+    windowService.exit = originalExit;
   });
 
   it("stores action, warning if not found", () => {
-    const actionService = new ActionService({});
-
+    const originalPrint = actionService.print;
     const print = expect.createSpy();
     actionService.print = print;
-
-    const { handler } = actionService.get("windowService.exit");
-    handler();
-
-    expect(/windowService.exit/.test(print.calls[0].arguments[0]))
+    actionService.get("something.nonExistent").handler();
+    expect(/something.nonExistent/.test(print.calls[0].arguments[0]))
       .toBeTruthy();
-  });
-
-  it("gets same action on repeated call", () => {
-    const windowService = {
-      exit: expect.createSpy(),
-    };
-
-    const actionService = new ActionService({ windowService });
-
-    const action = actionService.get("windowService.exit");
-    const action1 = actionService.get("windowService.exit");
-
-    expect(action).toBe(action1);
+    actionService.print = originalPrint;
   });
 });

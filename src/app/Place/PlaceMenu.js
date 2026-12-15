@@ -1,17 +1,15 @@
 const { Menu, MenuItem } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { PanelService } = require("../Panel/PanelService");
-const { PlaceService } = require("./PlaceService");
+const { panelService } = require("../Panel/PanelService");
+const { placeService } = require("./PlaceService");
 
 /**
  * @typedef IProps
  * @property {number} panelId
- * @property {PanelService?} [panelService]
- * @property {PlaceService?} [placeService]
  *
  * @extends Component<IProps>
  */
@@ -25,18 +23,13 @@ class PlaceMenu extends Component {
   }
 
   isActive() {
-    const { getActivePlace } = nullthrows(this.props.panelService);
-    const { selected } = nullthrows(this.props.placeService);
-
-    const place = getActivePlace(this.props.panelId);
-    return place === selected;
+    return panelService.getActivePlace(this.props.panelId) === placeService.selected;
   }
 
   /**
    * @param {Menu | null} menu
    */
   ref(menu) {
-    const placeService = nullthrows(this.props.placeService);
     placeService.menus[this.props.panelId] = menu;
   }
 
@@ -48,14 +41,9 @@ class PlaceMenu extends Component {
       return;
     }
 
-    const { refresh } = nullthrows(this.props.panelService);
-    const { mountUuid } = nullthrows(this.props.placeService);
-
     item.connect("activate", () => {
-      const { selected } = nullthrows(this.props.placeService);
-      const { uuid } = nullthrows(selected);
-
-      mountUuid(nullthrows(uuid), refresh);
+      const { uuid } = nullthrows(placeService.selected);
+      placeService.mountUuid(nullthrows(uuid), panelService.refresh);
     });
   }
 
@@ -67,12 +55,8 @@ class PlaceMenu extends Component {
       return;
     }
 
-    const { openPlace } = nullthrows(this.props.panelService);
-
     item.connect("activate", () => {
-      const { selected } = nullthrows(this.props.placeService);
-
-      openPlace(this.props.panelId, nullthrows(selected));
+      panelService.openPlace(this.props.panelId, nullthrows(placeService.selected));
     });
   }
 
@@ -84,14 +68,9 @@ class PlaceMenu extends Component {
       return;
     }
 
-    const { refresh } = nullthrows(this.props.panelService);
-    const { unmount } = nullthrows(this.props.placeService);
-
     item.connect("activate", () => {
-      const { selected } = nullthrows(this.props.placeService);
-      const { rootUri } = nullthrows(selected);
-
-      unmount(nullthrows(rootUri), refresh);
+      const { rootUri } = nullthrows(placeService.selected);
+      placeService.unmount(nullthrows(rootUri), panelService.refresh);
     });
   }
 
@@ -128,5 +107,4 @@ class PlaceMenu extends Component {
   }
 }
 
-exports.PlaceMenu = PlaceMenu;
-exports.default = inject("panelService", "placeService")(observer(PlaceMenu));
+exports.default = observer(PlaceMenu);

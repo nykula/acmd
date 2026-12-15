@@ -1,32 +1,18 @@
 const NativeFile = imports.gi.Gio.File;
-const {
-  action,
-  computed,
-  decorate,
-  extendObservable,
-  observable,
-} = require("mobx");
+const { action, decorate, extendObservable, observable } = require("mobx");
 const nullthrows = require("nullthrows").default;
 const { Panel } = require("../../domain/Panel/Panel");
 const { Place } = require("../../domain/Place/Place");
-const { DialogService } = require("../Dialog/DialogService");
+const { dialogService } = require("../Dialog/DialogService");
 const { autoBind } = require("../Gjs/autoBind");
-const { PlaceService } = require("../Place/PlaceService");
-const { TabService } = require("../Tab/TabService");
+const { placeService } = require("../Place/PlaceService");
+const { tabService } = require("../Tab/TabService");
 
 /**
  * Tabs of directory panels.
  */
 class PanelService {
-  /**
-   * @typedef IProps
-   * @property {DialogService?} [dialogService]
-   * @property {PlaceService?} [placeService]
-   * @property {TabService?} [tabService]
-   *
-   * @param {IProps} props
-   */
-  constructor(props) {
+  constructor() {
     /**
      * @type {number}
      */
@@ -50,8 +36,6 @@ class PanelService {
       },
     };
 
-    this.props = props;
-
     autoBind(this, PanelService.prototype, __filename);
   }
 
@@ -67,9 +51,6 @@ class PanelService {
    * Creates tab in active panel.
    */
   createTab() {
-    const tabService =
-      /** @type {TabService} */ (this.props.tabService);
-
     const tabId = this.getNextTabId();
     const panel = this.entities[this.activeId];
     const { files, cursor, location, sortedBy } = this.getActiveTab();
@@ -86,12 +67,6 @@ class PanelService {
       sortedBy,
     };
     extendObservable(tabService.entities, entities);
-
-    const visibleFiles = {};
-    visibleFiles[tabId] = computed(
-      tabService.getVisibleFiles.bind(tabService, tabId),
-    );
-    extendObservable(tabService.visibleFiles, visibleFiles);
 
     panel.tabIds.push(tabId);
     panel.activeTabId = tabId;
@@ -110,15 +85,12 @@ class PanelService {
    * In destination, opens location of source.
    */
   equal() {
-    const { ls } =
-      /** @type {TabService} */ (this.props.tabService);
-
     const { location } = this.getActiveTab();
 
     const panelId = this.getOppositeId();
     const tabId = this.getActiveTabId(panelId);
 
-    ls(tabId, location);
+    tabService.ls(tabId, location);
   }
 
   /**
@@ -135,13 +107,7 @@ class PanelService {
    * @param {number} panelId
    */
   getActivePlace(panelId) {
-    const { getActive } =
-      /** @type {PlaceService} */ (this.props.placeService);
-
-    const { location } = this.getActiveTab(panelId);
-    const place = getActive(location);
-
-    return place;
+    return placeService.getActive(this.getActiveTab(panelId).location);
   }
 
   /**
@@ -150,11 +116,7 @@ class PanelService {
    * @param {number=} panelId
    */
   getActiveTab(panelId) {
-    const { entities } =
-      /** @type {TabService} */ (this.props.tabService);
-
-    const tabId = this.getActiveTabId(panelId);
-    return entities[tabId];
+    return tabService.entities[this.getActiveTabId(panelId)];
   }
 
   /**
@@ -193,10 +155,7 @@ class PanelService {
       return;
     }
 
-    const { ls } =
-      /** @type {TabService} */ (this.props.tabService);
-
-    ls(tabId, panel.history[panel.now + delta], () => {
+    tabService.ls(tabId, panel.history[panel.now + delta], () => {
       panel.now = panel.now + delta;
     });
   }
@@ -207,15 +166,12 @@ class PanelService {
    * @param {number=} panelId
    */
   levelUp(panelId) {
-    const { entities } =
-      /** @type {TabService} */ (this.props.tabService);
-
     if (typeof panelId !== "number") {
       panelId = this.activeId;
     }
 
     const tabId = this.getActiveTabId(panelId);
-    const { location } = entities[tabId];
+    const { location } = tabService.entities[tabId];
     const nextLocation = NativeFile.new_for_uri(location).get_parent();
 
     this.ls(nextLocation ? nextLocation.get_uri() : "file:///", tabId);
@@ -226,17 +182,8 @@ class PanelService {
    * @param {number=} tabId
    */
   ls(uri, tabId) {
-    const { alert, prompt } =
-      /** @type {DialogService} */ (this.props.dialogService);
-
-    const { mount, refresh } =
-      /** @type {PlaceService} */ (this.props.placeService);
-
-    const { entities, ls } =
-      /** @type {TabService} */ (this.props.tabService);
-
     if (typeof uri !== "string") {
-      prompt("List files at URI: ", "", input => {
+      dialogService.prompt("List files at URI: ", "", input => {
         if (!input) {
           return;
         }
@@ -251,12 +198,12 @@ class PanelService {
           return;
         }
 
-        mount(input, (error, finalUri) => {
+        placeService.mount(input, (error, finalUri) => {
           if (error) {
-            alert(error.message);
+            dialogService.alert(error.message);
           } else {
             this.ls(finalUri);
-            refresh();
+            placeService.refresh();
           }
         });
       });
@@ -268,10 +215,10 @@ class PanelService {
       ? this.getActiveTabId()
       : tabId;
 
-    ls(ensuredTabId, uri, error => {
+    tabService.ls(ensuredTabId, uri, error => {
       if (error) {
         alert(error.message, () => {
-          if (entities[ensuredTabId].location !== "file:///") {
+          if (tabService.entities[ensuredTabId].location !== "file:///") {
             this.ls("file:///", tabId);
           }
         });
@@ -306,11 +253,8 @@ class PanelService {
    * @param {Place} place
    */
   openPlace(panelId, place) {
-    const { mountUuid } =
-      /** @type {PlaceService} */ (this.props.placeService);
-
     if (!place.rootUri) {
-      mountUuid(nullthrows(place.uuid), () => {
+      placeService.mountUuid(nullthrows(place.uuid), () => {
         this.openPlace(panelId, place);
       });
 
@@ -364,22 +308,16 @@ class PanelService {
    * @param {{ message: string }=} error
    */
   refresh(error) {
-    const { alert } =
-      /** @type {DialogService} */ (this.props.dialogService);
-
-    const { entities, ls } =
-      /** @type {TabService} */ (this.props.tabService);
-
     if (error) {
-      alert(error.message);
+      dialogService.alert(error.message);
       return;
     }
 
     const panel0TabId = this.entities[0].activeTabId;
     const panel1TabId = this.entities[1].activeTabId;
 
-    ls(panel0TabId, entities[panel0TabId].location);
-    ls(panel1TabId, entities[panel1TabId].location);
+    tabService.ls(panel0TabId, tabService.entities[panel0TabId].location);
+    tabService.ls(panel1TabId, tabService.entities[panel1TabId].location);
   }
 
   /**
@@ -413,12 +351,9 @@ class PanelService {
    * @param {number} panelId
    */
   root(panelId) {
-    const { getActive } =
-      /** @type {PlaceService} */ (this.props.placeService);
-
     const tabId = this.getActiveTabId(panelId);
     const { location } = this.getActiveTab(panelId);
-    const { rootUri } = getActive(location);
+    const { rootUri } = placeService.getActive(location);
 
     this.ls(/** @type {string} */(rootUri), tabId);
   }
@@ -455,17 +390,14 @@ class PanelService {
    * Opens source location in destination panel, and vice versa.
    */
   swap() {
-    const { entities, ls } =
-      /** @type {TabService} */ (this.props.tabService);
-
     const panel0TabId = this.entities[0].activeTabId;
     const panel1TabId = this.entities[1].activeTabId;
 
-    const { location } = entities[panel0TabId];
-    const location1 = entities[panel1TabId].location;
+    const { location } = tabService.entities[panel0TabId];
+    const location1 = tabService.entities[panel1TabId].location;
 
-    ls(panel0TabId, location1);
-    ls(panel1TabId, location);
+    tabService.ls(panel0TabId, location1);
+    tabService.ls(panel1TabId, location);
   }
 
   /**
@@ -530,4 +462,4 @@ decorate(PanelService, {
   toggleActive: action,
 });
 
-exports.PanelService = PanelService;
+exports.panelService = new PanelService();

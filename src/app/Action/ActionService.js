@@ -1,5 +1,19 @@
 const { noop } = require("lodash");
+const { clipboardService } = require("../Clipboard/ClipboardService");
+const { cursorService } = require("../Cursor/CursorService");
+const { dialogService } = require("../Dialog/DialogService");
+const { directoryService } = require("../Directory/DirectoryService");
+const { gioService } = require("../Gio/GioService");
 const { autoBind } = require("../Gjs/autoBind");
+const { jobService } = require("../Job/JobService");
+const { oppositeService } = require("../Opposite/OppositeService");
+const { panelService } = require("../Panel/PanelService");
+const { placeService } = require("../Place/PlaceService");
+const { refService } = require("../Ref/RefService");
+const { selectService } = require("../Select/SelectService");
+const { tabService } = require("../Tab/TabService");
+const { uriService } = require("../Uri/UriService");
+const { windowService } = require("../Window/WindowService");
 
 class ActionService {
   /**
@@ -54,4 +68,19 @@ class ActionService {
   }
 }
 
-exports.ActionService = ActionService;
+exports.actionService = new ActionService({
+  clipboardService,
+  cursorService,
+  dialogService,
+  directoryService,
+  gioService,
+  jobService,
+  oppositeService,
+  panelService,
+  placeService,
+  refService,
+  selectService,
+  tabService,
+  uriService,
+  windowService,
+});

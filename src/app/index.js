@@ -6,9 +6,9 @@ const { Application, ApplicationWindow } = imports.gi.Gtk;
 const { render } = require("inferno");
 const { Component } = require("inferno");
 const { h } = require("inferno-hyperscript");
-const { Provider } = require("inferno-mobx");
+const { dialogService } = require("./Dialog/DialogService");
 const GtkDom = require("./Gjs/GtkDom");
-const { Services } = require("./Services");
+const { windowService } = require("./Window/WindowService");
 
 class View extends Component {
   /**
@@ -47,25 +47,20 @@ application.connect("startup", () => {
   win.default_height = 600;
   win.title = title;
 
-  // Dependency injection container.
-  const services = new Services(win);
-
-  const vnodeView = h(View, {
-    ref: View.ref,
-    render: require("./App").render,
-  });
+  dialogService.win = win;
+  windowService.win = win;
 
   render(
-    h(Provider, services, vnodeView),
+    h(View, {
+      ref: View.ref,
+      render: require("./App").render,
+    }),
     /** @type {any} */ (win),
   );
 
-  services.windowService.refresh();
+  windowService.refresh();
 
   if (process.env.NODE_ENV === "development" && module.hot) {
-    // Debug via prompt.
-    Object.assign(window, services);
-
     module.hot.accept("./App", () => {
       View.instance.setState({ render: require("./App").render });
     });

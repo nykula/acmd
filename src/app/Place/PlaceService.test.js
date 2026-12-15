@@ -1,8 +1,7 @@
-const expect = require("expect");
 const { toJS } = require("mobx");
-const { RefService } = require("../Ref/RefService");
-const { Class, EmptyArray } = require("../Test/Test");
-const { PlaceService } = require("./PlaceService");
+const { refService } = require("../Ref/RefService");
+const { Class, EmptyArray, expect } = require("../Test/Test");
+const { PlaceService, placeService } = require("./PlaceService");
 
 describe("PlaceService", () => {
   it("shortens string", () => {
@@ -14,6 +13,9 @@ describe("PlaceService", () => {
   });
 
   it("mounts uuid", () => {
+    const originalMountOperation = placeService.MountOperation;
+    const originalVolumeMonitor = placeService.VolumeMonitor;
+
     /** @type {any} */
     const MountOperation = Class;
 
@@ -29,17 +31,22 @@ describe("PlaceService", () => {
       }),
     };
 
-    const refService = new RefService();
-    const placeService = new PlaceService({ refService });
     placeService.MountOperation = MountOperation;
     placeService.VolumeMonitor = VolumeMonitor;
 
     const callback = expect.createSpy();
     placeService.mountUuid("random-uuid", callback);
     expect(callback).toHaveBeenCalled();
+
+    placeService.MountOperation = originalMountOperation;
+    placeService.VolumeMonitor = originalVolumeMonitor;
   });
 
   it("refreshes, including root", () => {
+    const originalFile = placeService.File;
+    const originalGLib = placeService.GLib;
+    const originalVolumeMonitor = placeService.VolumeMonitor;
+
     /** @type {any} */
     const File = {
       new_for_uri: () => ({
@@ -67,8 +74,6 @@ describe("PlaceService", () => {
       }),
     };
 
-    const refService = new RefService();
-    const placeService = new PlaceService({ refService });
     placeService.File = File;
     placeService.GLib = GLib;
     placeService.VolumeMonitor = VolumeMonitor;
@@ -85,9 +90,17 @@ describe("PlaceService", () => {
       rootUri: "file:///",
       uuid: null,
     });
+
+    placeService.File = originalFile;
+    placeService.GLib = originalGLib;
+    placeService.VolumeMonitor = originalVolumeMonitor;
   });
 
   it("refreshes, including unmounted volume", () => {
+    const originalFile = placeService.File;
+    const originalGLib = placeService.GLib;
+    const originalVolumeMonitor = placeService.VolumeMonitor;
+
     /** @type {any} */
     const File = {
       new_for_uri: () => ({
@@ -122,8 +135,6 @@ describe("PlaceService", () => {
       }),
     };
 
-    const refService = new RefService();
-    const placeService = new PlaceService({ refService });
     placeService.File = File;
     placeService.GLib = GLib;
     placeService.VolumeMonitor = VolumeMonitor;
@@ -152,9 +163,17 @@ describe("PlaceService", () => {
       rootUri: null,
       uuid: "random-uuid",
     });
+
+    placeService.File = originalFile;
+    placeService.GLib = originalGLib;
+    placeService.VolumeMonitor = originalVolumeMonitor;
   });
 
   it("refreshes, including mounted volume", () => {
+    const originalFile = placeService.File;
+    const originalGLib = placeService.GLib;
+    const originalVolumeMonitor = placeService.VolumeMonitor;
+
     /** @type {any} */
     const File = {
       new_for_uri: () => ({
@@ -224,8 +243,6 @@ describe("PlaceService", () => {
       }),
     };
 
-    const refService = new RefService();
-    const placeService = new PlaceService({ refService });
     placeService.File = File;
     placeService.GLib = GLib;
     placeService.VolumeMonitor = VolumeMonitor;
@@ -254,9 +271,17 @@ describe("PlaceService", () => {
       rootUri: "file:///media/System",
       uuid: "random-uuid",
     });
+
+    placeService.File = originalFile;
+    placeService.GLib = originalGLib;
+    placeService.VolumeMonitor = originalVolumeMonitor;
   });
 
   it("refreshes, skipping shadowed mount", () => {
+    const originalFile = placeService.File;
+    const originalGLib = placeService.GLib;
+    const originalVolumeMonitor = placeService.VolumeMonitor;
+
     /** @type {any} */
     const File = {
       new_for_uri: () => ({
@@ -331,8 +356,6 @@ describe("PlaceService", () => {
       }),
     };
 
-    const refService = new RefService();
-    const placeService = new PlaceService({ refService });
     placeService.File = File;
     placeService.GLib = GLib;
     placeService.VolumeMonitor = VolumeMonitor;
@@ -355,9 +378,17 @@ describe("PlaceService", () => {
         uuid: "random-uuid",
       },
     ]);
+
+    placeService.File = originalFile;
+    placeService.GLib = originalGLib;
+    placeService.VolumeMonitor = originalVolumeMonitor;
   });
 
   it("refreshes, including remote mount", () => {
+    const originalFile = placeService.File;
+    const originalGLib = placeService.GLib;
+    const originalVolumeMonitor = placeService.VolumeMonitor;
+
     /** @type {any} */
     const File = {
       new_for_uri: () => ({
@@ -403,8 +434,6 @@ describe("PlaceService", () => {
       }),
     };
 
-    const refService = new RefService();
-    const placeService = new PlaceService({ refService });
     placeService.File = File;
     placeService.GLib = GLib;
     placeService.VolumeMonitor = VolumeMonitor;
@@ -433,9 +462,15 @@ describe("PlaceService", () => {
       rootUri: "sftp:///foo@bar.example.com/",
       uuid: "random-uuid",
     });
+
+    placeService.File = originalFile;
+    placeService.GLib = originalGLib;
+    placeService.VolumeMonitor = originalVolumeMonitor;
   });
 
   it("unmounts", () => {
+    const originalFile = placeService.File;
+
     /** @type {any} */
     const File = {
       new_for_uri: () => ({
@@ -447,12 +482,12 @@ describe("PlaceService", () => {
       }),
     };
 
-    const refService = new RefService();
-    const placeService = new PlaceService({ refService });
     placeService.File = File;
 
     const callback = expect.createSpy();
     placeService.unmount("file:///media/Test", callback);
     expect(callback).toHaveBeenCalled();
+
+    placeService.File = originalFile;
   });
 });

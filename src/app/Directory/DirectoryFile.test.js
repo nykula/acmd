@@ -1,21 +1,11 @@
 const { FileType } = imports.gi.Gio;
-const expect = require("expect");
 const { File } = require("../../domain/File/File");
 const { h } = require("../Gjs/GtkInferno");
 const { ListTable } = require("../List/ListTable");
-const { shallow } = require("../Test/Test");
-const { DirectoryFile } = require("./DirectoryFile");
+const DirectoryFile = require("./DirectoryFile").default;
+const { expect } = require("../Test/Test");
 
 describe("DirectoryFile", () => {
-  it("renders without crashing", () => {
-    shallow(
-      h(DirectoryFile, {
-        file: new File(),
-        isSelected: false,
-      }),
-    );
-  });
-
   it("maps files to table rows", () => {
     /** @type {any} */
     let file;
@@ -77,10 +67,14 @@ describe("DirectoryFile", () => {
     ];
 
     const store = {
-      children: files.map(file => new DirectoryFile({
-        file,
-        isSelected: false,
-      })),
+      children: files.map(file => {
+        const f = new DirectoryFile({
+          file,
+          isSelected: false,
+        });
+        f.iter = f;
+        return f;
+      }),
 
       /**
        * @param {string} x

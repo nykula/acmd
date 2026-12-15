@@ -1,38 +1,25 @@
 const { AppInfo, File, FileType } = imports.gi.Gio;
 const { concat, map, parallel, waterfall } = require("async");
 const { uniqBy } = require("lodash");
-const { parse } = require("nextstep-plist");
 const nullthrows = require("nullthrows").default;
 const { FileHandler } = require("../../domain/File/FileHandler");
-const { DialogService } = require("../Dialog/DialogService");
-const { DirectoryService } = require("../Directory/DirectoryService");
-const { GioService } = require("../Gio/GioService");
+const { dialogService } = require("../Dialog/DialogService");
+const { directoryService } = require("../Directory/DirectoryService");
+const { gioService } = require("../Gio/GioService");
 const { autoBind } = require("../Gjs/autoBind");
-const { PanelService } = require("../Panel/PanelService");
-const { TabService } = require("../Tab/TabService");
-const { UriService } = require("../Uri/UriService");
+const { panelService } = require("../Panel/PanelService");
+const { tabService } = require("../Tab/TabService");
+const { uriService } = require("../Uri/UriService");
 
 /**
  * File under cursor in active tab.
  */
 class CursorService {
-  /**
-   * @typedef IProps
-   * @property {DialogService?} [dialogService]
-   * @property {DirectoryService?} [directoryService]
-   * @property {GioService?} [gioService]
-   * @property {PanelService?} [panelService]
-   * @property {TabService?} [tabService]
-   * @property {UriService?} [uriService]
-   *
-   * @param {IProps} props
-   */
-  constructor(props) {
+  constructor() {
     this.AppInfo = AppInfo;
     this.env = process.env;
     this.File = File;
     this.fileAttributes = "standard::*,time::*,unix::*";
-    this.props = props;
 
     autoBind(this, CursorService.prototype, __filename);
   }
@@ -41,14 +28,10 @@ class CursorService {
    * Opens file in terminal, with EDITOR environment variable.
    */
   edit() {
-    const { alert } = nullthrows(this.props.dialogService);
-    const { terminal } = nullthrows(this.props.directoryService);
-    const { unescape } = nullthrows(this.props.uriService);
-
     const editor = this.env.EDITOR;
 
     if (!editor) {
-      alert(`You have to define EDITOR environment variable.`);
+      dialogService.alert(`You have to define EDITOR environment variable.`);
       return;
     }
 
@@ -56,11 +39,11 @@ class CursorService {
     const match = /^file:\/\/(.+)/.exec(file.uri);
 
     if (!match) {
-      alert(`${file.uri} is not local.`);
+      dialogService.alert(`${file.uri} is not local.`);
       return;
     }
 
-    terminal(["-e", editor, unescape(match[1])]);
+    directoryService.terminal(["-e", editor, uriService.unescape(match[1])]);
   }
 
   /**
@@ -70,58 +53,43 @@ class CursorService {
    * @param {(error?: Error, result?: { contentType: string, handlers: FileHandler[] }) => void} callback
    */
   getHandlers(uri, callback) {
-    const { communicate } = nullthrows(this.props.gioService);
-
-    communicate(["uname"], (error, platform) => {
+    gioService.communicate(["uname"], (error, platform) => {
       if (!platform) {
         callback(error);
         return;
       }
 
-      if (platform.split("\n")[0] === "Darwin") {
-        this.getHandlersDarwin(uri, callback);
-      } else {
-        this.getHandlersNative(uri, callback);
-      }
+      this.getHandlersNative(uri, callback);
     });
   }
 
   open() {
-    const { alert } = /** @type {DialogService} */ (this.props.dialogService);
-
-    const { launch } = /** @type {GioService} */ (this.props.gioService);
-
-    const {
-      levelUp,
-      ls,
-    } = /** @type {PanelService} */ (this.props.panelService);
-
     const { fileType, name, uri } = this.getCursor();
 
     if (name === "..") {
-      levelUp();
+      panelService.levelUp();
       return;
     }
 
     if (fileType === FileType.DIRECTORY) {
-      ls(uri);
+      panelService.ls(uri);
       return;
     }
 
     this.getHandlers(uri, (error, result) => {
       if (!result) {
-        alert(String(error));
+        dialogService.alert(String(error));
         return;
       }
 
       const { contentType, handlers } = result;
 
       if (!handlers.length) {
-        alert("No handlers registered for " + contentType + ".");
+        dialogService.alert("No handlers registered for " + contentType + ".");
         return;
       }
 
-      launch(handlers[0], [uri]);
+      gioService.launch(handlers[0], [uri]);
     });
   }
 
@@ -129,14 +97,10 @@ class CursorService {
    * Opens file in terminal, with PAGER environment variable.
    */
   view() {
-    const { alert } = nullthrows(this.props.dialogService);
-    const { terminal } = nullthrows(this.props.directoryService);
-    const { unescape } = nullthrows(this.props.uriService);
-
     const pager = this.env.PAGER;
 
     if (!pager) {
-      alert(`You have to define PAGER environment variable.`);
+      dialogService.alert(`You have to define PAGER environment variable.`);
       return;
     }
 
@@ -144,11 +108,11 @@ class CursorService {
     const match = /^file:\/\/(.+)/.exec(file.uri);
 
     if (!match) {
-      alert(`${file.uri} is not local.`);
+      dialogService.alert(`${file.uri} is not local.`);
       return;
     }
 
-    terminal(["-e", pager, unescape(match[1])]);
+    directoryService.terminal(["-e", pager, uriService.unescape(match[1])]);
   }
 
   /**
@@ -194,13 +158,7 @@ class CursorService {
    * @private
    */
   getCursor() {
-    const {
-      getActiveTabId,
-    } = /** @type {PanelService} */ (this.props.panelService);
-
-    const { getCursor } = /** @type {TabService} */ (this.props.tabService);
-
-    return getCursor(getActiveTabId());
+    return tabService.getCursor(panelService.getActiveTabId());
   }
 
   /**
@@ -210,9 +168,7 @@ class CursorService {
    * @param {(error?: Error, defaults?: { [type: string]: string }) => void} callback
    */
   getDefaults(callback) {
-    const { communicate } = nullthrows(this.props.gioService);
-
-    communicate(
+    gioService.communicate(
       [
         "defaults",
         "read",
@@ -255,125 +211,6 @@ class CursorService {
   }
 
   /**
-   * Returns macOS apps that can open file.
-   *
-   * @private
-   * @param {string} uri
-   * @param {(error?: Error, result?: { contentType: string, handlers: FileHandler[] }) => void} callback
-   */
-  getHandlersDarwin(uri, callback) {
-    const file = this.File.new_for_uri(uri);
-
-    let contentType = "";
-    let defaults = /** @type {{ [type: string]: string }} */ {};
-    let types = [""];
-
-    waterfall(
-      [
-        /**
-         * @param {any} next
-         */
-        next => {
-          const { ls, queryInfo } = nullthrows(this.props.gioService);
-
-          const dirs = [
-            "file:///Applications",
-            "file:///System/Library/CoreServices/Applications",
-          ];
-
-          parallel(
-            [
-              this.getDefaults,
-              _ => this.getTypesDarwin(uri, _),
-              _ => queryInfo(file, _),
-              _ => concat(dirs, ls, _),
-            ],
-
-            next,
-          );
-        },
-
-        /**
-         * @param {any[]} results
-         * @param {any} next
-         */
-        (results, next) => {
-          [defaults, types] = results;
-          contentType = results[2].get_content_type();
-
-          /** @type {{ fileType: number, name: string, uri: string }[]} */
-          let files = results[3];
-
-          files = files.filter(
-            x =>
-              x.fileType === FileType.DIRECTORY &&
-              x.name !== "." &&
-              x.name !== "..",
-          );
-
-          const plists = files.map(x =>
-            this.File.new_for_uri(x.uri).resolve_relative_path(
-              "Contents/Info.plist",
-            ),
-          );
-
-          map(plists, this.readPlist, next);
-        },
-      ],
-
-      (error, infos) => {
-        if (!infos) {
-          callback(error);
-          return;
-        }
-
-        /** @type {FileHandler[]} */
-        const handlers = [];
-
-        for (const type of types) {
-          for (const info of infos) {
-            const canHandle = this.canHandle({
-              contentType,
-              info,
-              type,
-              uri,
-            });
-
-            if (!canHandle) {
-              continue;
-            }
-
-            const handler = {
-              commandline: `open -b ${info.CFBundleIdentifier} %U`,
-
-              displayName:
-                info.CFBundleDisplayName ||
-                info.CFBundleName ||
-                info.CFBundleExecutable || // Inkscape.
-                info.CFBundleIdentifier,
-
-              icon: null,
-            };
-
-            if (defaults[type] === info.CFBundleIdentifier) {
-              handlers.unshift(handler);
-            } else {
-              handlers.push(handler);
-            }
-
-            infos = infos.filter((/** @type {any} */ x) => x !== info);
-          }
-        }
-
-        callback(undefined, {
-          contentType,
-          handlers,
-        });
-      },
-    );
-  }
-
-  /**
    * Returns native apps that can open file.
    *
    * @private
@@ -381,10 +218,9 @@ class CursorService {
    * @param {(error?: Error, result?: { contentType: string, handlers: FileHandler[] }) => void} callback
    */
   getHandlersNative(uri, callback) {
-    const { queryInfo } = nullthrows(this.props.gioService);
     const file = this.File.new_for_uri(uri);
 
-    queryInfo(file, (error, info) => {
+    gioService.queryInfo(file, (error, info) => {
       if (!info) {
         callback(error);
         return;
@@ -417,85 +253,6 @@ class CursorService {
       });
     });
   }
-
-  /**
-   * Returns macOS content types for a given file.
-   *
-   * @private
-   * @param {string} uri
-   * @param {(error?: Error, result?: string[]) => void} callback
-   */
-  getTypesDarwin(uri, callback) {
-    if (uri.indexOf("file://") !== 0) {
-      callback(undefined, []);
-      return;
-    }
-
-    const { communicate } = nullthrows(this.props.gioService);
-    const { unescape } = nullthrows(this.props.uriService);
-
-    communicate(
-      ["mdls", "-name", "kMDItemContentTypeTree", unescape(uri)],
-
-      (error, stdout) => {
-        if (!stdout) {
-          callback(error);
-          return;
-        }
-
-        let types = [];
-        stdout = stdout.replace("kMDItemContentTypeTree = ", "");
-
-        try {
-          types = parse(stdout);
-        } catch (error) {
-          callback(error);
-          return;
-        }
-
-        callback(undefined, types);
-      },
-    );
-  }
-
-  /**
-   * Reads file contents as NeXTSTEP property list.
-   *
-   * @private
-   * @param {File} file
-   * @param {(error?: Error, data?: any) => void} callback
-   */
-  readPlist(file, callback) {
-    const { communicate } = nullthrows(this.props.gioService);
-
-    communicate(
-      ["plutil", "-convert", "json", "-o", "-", file.get_path()],
-
-      (error, json) => {
-        if (!json) {
-          callback(error);
-          return;
-        }
-
-        if (json[0] !== "{") {
-          // File does not exist.
-          callback(undefined, {});
-          return;
-        }
-
-        let data = {};
-
-        try {
-          data = JSON.parse(json);
-        } catch (jsonError) {
-          callback(jsonError);
-          return;
-        }
-
-        callback(undefined, data);
-      },
-    );
-  }
 }
 
-exports.CursorService = CursorService;
+exports.cursorService = new CursorService();

@@ -1,14 +1,13 @@
 const { Button, Box, Label, Orientation, ProgressBar } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const formatSize = require("../Size/formatSize").default;
-const { JobService } = require("./JobService");
+const { jobService } = require("./JobService");
 
 /**
  * @typedef IProps
- * @property {JobService?} [jobService]
  * @property {number} pid
  *
  * @extends Component<IProps>
@@ -23,7 +22,6 @@ class Job extends Component {
   }
 
   cancel() {
-    const jobService = /** @type {JobService} */ (this.props.jobService);
     jobService.cancel(this.props.pid);
   }
 
@@ -37,9 +35,8 @@ class Job extends Component {
   }
 
   render() {
-    const { jobs, types } = /** @type {JobService} */ (this.props.jobService);
-    const job = jobs[this.props.pid];
-    const type = types[this.props.pid];
+    const job = jobService.jobs[this.props.pid];
+    const type = jobService.types[this.props.pid];
 
     return h(Box, { orientation: Orientation.VERTICAL }, [
       h(Label, { label: `Type: ${type}` }),
@@ -70,5 +67,4 @@ class Job extends Component {
 
 Job.spacing = 10;
 
-exports.Job = Job;
-exports.default = inject("jobService")(observer(Job));
+exports.default = observer(Job);

@@ -1,15 +1,14 @@
 const { Box } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { PanelService } = require("../Panel/PanelService");
+const { panelService } = require("../Panel/PanelService");
 const TabListItem = require("./TabListItem").default;
 
 /**
  * @typedef IProps
  * @property {number} panelId
- * @property {PanelService?} [panelService]
  *
  * @extends Component<IProps>
  */
@@ -23,11 +22,7 @@ class TabList extends Component {
   }
 
   render() {
-    const { entities } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    const panel = entities[this.props.panelId];
-    const { activeTabId, tabIds } = panel;
+    const { activeTabId, tabIds } = panelService.entities[this.props.panelId];
 
     return tabIds.length === 1 ? h(Box) : (
       h(Box, tabIds.map(id => (
@@ -42,5 +37,4 @@ class TabList extends Component {
   }
 }
 
-exports.TabList = TabList;
-exports.default = inject("panelService")(observer(TabList));
+exports.default = observer(TabList);

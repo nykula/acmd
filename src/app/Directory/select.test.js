@@ -1,10 +1,10 @@
 // tslint:disable object-literal-sort-keys
 
-const expect = require("expect");
 /** @type {{ [key: string]: any }} */
 const Gdk = imports.gi.Gdk;
 const { range } = require("lodash");
 const reducer = require("./select").default;
+const { expect } = require("../Test/Test");
 
 describe("Directory/select", () => {
   handle([

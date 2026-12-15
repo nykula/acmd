@@ -1,14 +1,13 @@
 const { MenuItem } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
-const { ActionService } = require("../Action/ActionService");
+const { observer } = require("inferno-mobx");
+const { actionService } = require("../Action/ActionService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 
 /**
  * @typedef IProps
  * @property {{ id: string, label: string }} action
- * @property {ActionService?} [actionService]
  *
  * @extends Component<IProps>
  */
@@ -26,11 +25,7 @@ class MenuBarAction extends Component {
    */
   ref(menuItem) {
     if (menuItem) {
-      const { get } =
-        /** @type {ActionService} */ (this.props.actionService);
-
-      const { handler } = get(this.props.action.id);
-      menuItem.connect("activate", handler);
+      menuItem.connect("activate", actionService.get(this.props.action.id).handler);
     }
   }
 
@@ -44,5 +39,4 @@ class MenuBarAction extends Component {
   }
 }
 
-exports.MenuBarAction = MenuBarAction;
-exports.default = inject("actionService")(observer(MenuBarAction));
+exports.default = observer(MenuBarAction);

@@ -2,40 +2,25 @@ const { Event, Gravity, Rectangle } = imports.gi.Gdk;
 const { action, decorate, observable } = require("mobx");
 const nullthrows = require("nullthrows").default;
 const { FileHandler } = require("../../domain/File/FileHandler");
-const { ClipboardService } = require("../Clipboard/ClipboardService");
-const { CursorService } = require("../Cursor/CursorService");
-const { DialogService } = require("../Dialog/DialogService");
+const { clipboardService } = require("../Clipboard/ClipboardService");
+const { cursorService } = require("../Cursor/CursorService");
+const { dialogService } = require("../Dialog/DialogService");
 const { autoBind } = require("../Gjs/autoBind");
-const { JobService } = require("../Job/JobService");
-const { PanelService } = require("../Panel/PanelService");
-const { RefService } = require("../Ref/RefService");
-const { TabService } = require("../Tab/TabService");
-const { UriService } = require("../Uri/UriService");
+const { jobService } = require("../Job/JobService");
+const { panelService } = require("../Panel/PanelService");
+const { refService } = require("../Ref/RefService");
+const { tabService } = require("../Tab/TabService");
+const { uriService } = require("../Uri/UriService");
 
 /**
  * Selected files in active tab, or the cursor file as fallback.
  */
 class SelectService {
-  /**
-   * @typedef IProps
-   * @property {ClipboardService?} [clipboardService]
-   * @property {CursorService?} [cursorService]
-   * @property {DialogService?} [dialogService]
-   * @property {JobService?} [jobService]
-   * @property {PanelService?} [panelService]
-   * @property {RefService?} [refService]
-   * @property {TabService?} [tabService]
-   * @property {UriService?} [uriService]
-   *
-   * @param {IProps} props
-   */
-  constructor(props) {
+  constructor() {
     /**
      * @type {FileHandler[]}
      */
     this.handlers = [];
-
-    this.props = props;
 
     autoBind(this, SelectService.prototype, __filename);
   }
@@ -44,47 +29,34 @@ class SelectService {
    * Stores URIs in clipboard, for another app to copy.
    */
   copy() {
-    const { copy } = nullthrows(this.props.clipboardService);
-
-    copy(this.getUris());
+    clipboardService.copy(this.getUris());
   }
 
   /**
    * Stores URIs in clipboard, for another app to move.
    */
   cut() {
-    const { cut } = nullthrows(this.props.clipboardService);
-
-    cut(this.getUris());
+    clipboardService.cut(this.getUris());
   }
 
   /**
    * Deselects all files.
    */
   deselectAll() {
-    const { getActiveTabId } = nullthrows(this.props.panelService);
-    const { deselectAll } = nullthrows(this.props.tabService);
-
-    deselectAll(getActiveTabId());
+    tabService.deselectAll(panelService.getActiveTabId());
   }
 
   /**
    * Deselects files, prompting for name pattern.
    */
   deselectGlob() {
-    const { prompt } = nullthrows(this.props.dialogService);
-    const { getActiveTabId } = nullthrows(this.props.panelService);
-    const { deselectGlob } = nullthrows(this.props.tabService);
-
-    prompt("Pattern:", "", pattern => {
-      if (!pattern) {
-        return;
+    dialogService.prompt("Pattern:", "", pattern => {
+      if (pattern) {
+        tabService.deselectGlob({
+          id: panelService.getActiveTabId(),
+          pattern,
+        });
       }
-
-      deselectGlob({
-        id: getActiveTabId(),
-        pattern,
-      });
     });
   }
 
@@ -92,8 +64,7 @@ class SelectService {
    * Joins URIs in a single string, for display in a dialog.
    */
   formatUris() {
-    const { unescape } = nullthrows(this.props.uriService);
-    const uris = this.getUris().map(unescape);
+    const uris = this.getUris().map(uriService.unescape);
 
     return uris.length > 1 ? "\n" + uris.join("\n") + "\n" : uris[0] + " ";
   }
@@ -102,12 +73,9 @@ class SelectService {
    * Returns file objects.
    */
   getFiles() {
-    const { getActiveTabId } = nullthrows(this.props.panelService);
-    const { entities, visibleFiles } = nullthrows(this.props.tabService);
-
-    const activeTabId = getActiveTabId();
-    const { cursor, selected } = entities[activeTabId];
-    let files = visibleFiles[activeTabId];
+    const activeTabId = panelService.getActiveTabId();
+    const { cursor, selected } = tabService.entities[activeTabId];
+    let files = tabService.getVisibleFiles(activeTabId);
 
     if (selected.length) {
       files = selected.map(index => files[index]);
@@ -131,38 +99,31 @@ class SelectService {
    * Deselects selected files, and selects non-selected files.
    */
   invert() {
-    const { getActiveTabId } = nullthrows(this.props.panelService);
-    const { invert } = nullthrows(this.props.tabService);
-
-    invert(getActiveTabId());
+    tabService.invert(panelService.getActiveTabId());
   }
 
   /**
    * @param {{ keyEvent?: Event, mouseEvent?: Event, rect?: Rectangle, win?: Window }} props
    */
   menu(props) {
-    const { getHandlers } = nullthrows(this.props.cursorService);
-    const { alert } = nullthrows(this.props.dialogService);
-    const { get } = nullthrows(this.props.refService);
-
     const { keyEvent, mouseEvent, rect, win } = props;
     const uri = this.getUris()[0];
 
-    getHandlers(uri, (error, result) => {
+    cursorService.getHandlers(uri, (error, result) => {
       if (!result) {
-        alert(String(error));
+        dialogService.alert(String(error));
         return;
       }
 
       const { contentType, handlers } = result;
 
       if (!handlers.length) {
-        alert("No handlers registered for " + contentType + ".");
+        dialogService.alert("No handlers registered for " + contentType + ".");
         return;
       }
 
       this.setHandlers(handlers);
-      const menu = get("ctxMenu");
+      const menu = refService.get("ctxMenu");
 
       if (mouseEvent) {
         menu.popup_at_pointer(mouseEvent);
@@ -178,31 +139,27 @@ class SelectService {
    * Removes files, prompting for confirmation.
    */
   rm() {
-    const { confirm } = nullthrows(this.props.dialogService);
-    const { run } = nullthrows(this.props.jobService);
-    const { refresh } = nullthrows(this.props.panelService);
-
     const uris = this.getUris();
 
     if (!uris.length) {
-      alert("Select a file.");
+      dialogService.alert("Select a file.");
       return;
     }
 
     const urisStr = this.formatUris();
 
-    confirm("Are you sure you want to remove " + urisStr + "?", response => {
+    dialogService.confirm("Are you sure you want to remove " + urisStr + "?", response => {
       if (!response) {
         return;
       }
 
-      run(
+      jobService.run(
         {
           destUri: "",
           type: "rm",
           uris,
         },
-        refresh,
+        panelService.refresh,
       );
     });
   }
@@ -211,10 +168,7 @@ class SelectService {
    * Selects all files.
    */
   selectAll() {
-    const { getActiveTabId } = nullthrows(this.props.panelService);
-    const { selectAll } = nullthrows(this.props.tabService);
-
-    selectAll(getActiveTabId());
+    tabService.selectAll(panelService.getActiveTabId());
   }
 
   /**
@@ -222,29 +176,20 @@ class SelectService {
    * opposite panel.
    */
   selectDiff() {
-    const { entities } = nullthrows(this.props.panelService);
-    const { selectDiff } = nullthrows(this.props.tabService);
-
-    selectDiff(entities[0].activeTabId, entities[1].activeTabId);
+    tabService.selectDiff(panelService.entities[0].activeTabId, panelService.entities[1].activeTabId);
   }
 
   /**
    * Selects files, prompting for name pattern.
    */
   selectGlob() {
-    const { prompt } = nullthrows(this.props.dialogService);
-    const { getActiveTabId } = nullthrows(this.props.panelService);
-    const { selectGlob } = nullthrows(this.props.tabService);
-
-    prompt("Pattern:", "", pattern => {
+    dialogService.prompt("Pattern:", "", pattern => {
       if (pattern) {
-        selectGlob({
-          id: getActiveTabId(),
+        tabService.selectGlob({
+          id: panelService.getActiveTabId(),
           pattern,
         });
       }
-
-      return;
     });
   }
 
@@ -261,4 +206,4 @@ decorate(SelectService, {
   setHandlers: action,
 });
 
-exports.SelectService = SelectService;
+exports.selectService = new SelectService();

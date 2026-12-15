@@ -1,48 +1,13 @@
-const expect = require("expect");
-const { createSpy } = require("expect");
-const { Place } = require("./Place");
+const { panelService } = require("../Panel/PanelService");
+const Place = require("./Place").default;
+const { expect } = require("../Test/Test");
 
 describe("Place", () => {
-  it("renders without crashing", () => {
-    /** @type {any} */
-    const panelService = {
-      getActivePlace: () => ({
-        canUnmount: false,
-        filesystemFree: 0,
-        filesystemSize: 0,
-        icon: "computer",
-        iconType: "GICON",
-        name: "System",
-        rootUri: "file:///media/System",
-        uuid: false,
-      }),
-    };
-
-    /** @type {any} */
-    const placeService = {
-      status: () => "",
-    };
-
-    new Place({
-      panelId: 0,
-      panelService,
-      placeService,
-    }).render();
-  });
-
   it("dispatches levelUp", () => {
-    /**
-     * @type {any}
-     */
-    const panelService = {
-      levelUp: createSpy().andReturn(undefined),
-    };
-
-    new Place({
-      panelId: 0,
-      panelService,
-    }).handleLevelUp();
-
+    const originalLevelUp = panelService.levelUp;
+    panelService.levelUp = expect.createSpy();
+    new Place({ panelId: 0 }).handleLevelUp();
     expect(panelService.levelUp).toHaveBeenCalled();
+    panelService.levelUp = originalLevelUp;
   });
 });

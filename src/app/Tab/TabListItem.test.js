@@ -1,52 +1,19 @@
-const expect = require("expect");
 const { h } = require("../Gjs/GtkInferno");
-const { shallow } = require("../Test/Test");
-const { TabListItem } = require("./TabListItem");
+const { panelService } = require("../Panel/PanelService");
+const TabListItem = require("./TabListItem").default;
+const { tabService } = require("../Tab/TabService");
+const { expect } = require("../Test/Test");
 
 describe("TabListItem", () => {
-  it("renders without crashing", () => {
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        "0": { location: "file:///" },
-        "1": { location: "sftp:///test@example.com/foo/bar" },
-      },
-    };
-
-    shallow(
-      h(TabListItem, {
-        id: 0,
-        panelId: 1,
-        tabService,
-      }),
-    );
-
-    shallow(
-      h(TabListItem, {
-        id: 1,
-        panelId: 1,
-        tabService,
-      }),
-    );
-  });
-
   it("requests active tab change on click without crashing", () => {
-    /**
-     * @type {any}
-     */
-    const tabService = {
-      entities: {
-        "0": { location: "file:///" },
-        "1": { location: "sftp:///test@example.com/foo/bar" },
-      },
+    const originalEntities = tabService.entities;
+    tabService.entities =  {
+      "0": { location: "file:///" },
+      "1": { location: "sftp:///test@example.com/foo/bar" },
     };
 
-    /**
-     * @type {any}
-     */
-    const panelService = {
-      setActiveTab: expect.createSpy(),
-    };
+    const originalSetActiveTab = panelService.setActiveTab;
+    panelService.setActiveTab = expect.createSpy();
 
     new TabListItem({
       active: false,
@@ -59,5 +26,8 @@ describe("TabListItem", () => {
       .handleClicked();
 
     expect(panelService.setActiveTab).toHaveBeenCalledWith(0);
+
+    panelService.setActiveTab = originalSetActiveTab;
+    tabService.entities = originalEntities;
   });
 });

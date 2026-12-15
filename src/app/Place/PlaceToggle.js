@@ -1,21 +1,19 @@
 const { Gravity } = imports.gi.Gdk;
 const { Box, Button, IconSize, Image, Label } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
 const { Drag } = require("../Drag/Drag");
 const { GioIcon } = require("../Gio/GioIcon");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { MouseEvent } = require("../Mouse/MouseEvent");
-const { PanelService } = require("../Panel/PanelService");
-const { PlaceService } = require("./PlaceService");
+const { panelService } = require("../Panel/PanelService");
+const { placeService } = require("./PlaceService");
 
 /**
  * @typedef IProps
  * @property {number} panelId
- * @property {PanelService?} [panelService]
- * @property {PlaceService?} [placeService]
  *
  * @extends Component<IProps>
  */
@@ -29,10 +27,7 @@ class PlaceToggle extends Component {
   }
 
   show() {
-    const { popovers } = nullthrows(this.props.placeService);
-    const popover = nullthrows(popovers[this.props.panelId]);
-
-    popover.show();
+    nullthrows(placeService.popovers[this.props.panelId]).show();
   }
 
   /**
@@ -43,21 +38,13 @@ class PlaceToggle extends Component {
       return;
     }
 
-    const { toggles } = nullthrows(this.props.placeService);
-    toggles[this.props.panelId] = button;
-
+    placeService.toggles[this.props.panelId] = button;
     button.connect("clicked", this.show);
-
     new Drag(button).onEnter(this.show);
 
     MouseEvent.connectMenu(button, () => {
-      const { getActivePlace } = nullthrows(this.props.panelService);
-      const { menus, select } = nullthrows(this.props.placeService);
-      const menu = nullthrows(menus[this.props.panelId]);
-
-      select(getActivePlace(this.props.panelId));
-
-      menu.popup_at_widget(
+      placeService.select(panelService.getActivePlace(this.props.panelId));
+      nullthrows(placeService.menus[this.props.panelId]).popup_at_widget(
         button,
         Gravity.CENTER,
         Gravity.STATIC,
@@ -67,9 +54,7 @@ class PlaceToggle extends Component {
   }
 
   render() {
-    const { getActivePlace } = nullthrows(this.props.panelService);
-    const { shortNames } = nullthrows(this.props.placeService);
-    const activePlace = getActivePlace(this.props.panelId);
+    const activePlace = panelService.getActivePlace(this.props.panelId);
 
     return (
       h(Button, {
@@ -82,7 +67,7 @@ class PlaceToggle extends Component {
               icon_size: IconSize.SMALL_TOOLBAR,
             }),
 
-            h(Label, { label: shortNames[activePlace.name] }),
+            h(Label, { label: placeService.shortNames[activePlace.name] }),
 
             h(Image, {
               icon_name: "pan-down-symbolic",
@@ -94,5 +79,4 @@ class PlaceToggle extends Component {
   }
 }
 
-exports.PlaceToggle = PlaceToggle;
-exports.default = inject("panelService", "placeService")(observer(PlaceToggle));
+exports.default = observer(PlaceToggle);

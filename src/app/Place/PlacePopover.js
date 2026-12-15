@@ -1,17 +1,15 @@
 const { Box, Orientation, Popover, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { PanelService } = require("../Panel/PanelService");
+const { panelService } = require("../Panel/PanelService");
 const PlaceEntry = require("./PlaceEntry").default;
-const { PlaceService } = require("./PlaceService");
+const { placeService } = require("./PlaceService");
 
 /**
  * @typedef IProps
  * @property {number} panelId
- * @property {PanelService?} [panelService]
- * @property {PlaceService?} [placeService]
  *
  * @extends Component<IProps>
  */
@@ -32,22 +30,13 @@ class PlacePopover extends Component {
       return;
     }
 
-    const { popovers, toggles } =
-      /** @type {PlaceService} */ (this.props.placeService);
-
     // FIXME: No set_relative_to in GTK4 Popover.
-    // popover.set_relative_to(toggles[this.props.panelId]);
-    popovers[this.props.panelId] = popover;
+    // popover.set_relative_to(placeService.toggles[this.props.panelId]);
+    placeService.popovers[this.props.panelId] = popover;
 
     popover.connect("show", () => {
-      const { getActivePlace } =
-        /** @type {PanelService} */ (this.props.panelService);
-
-      const { places } =
-        /** @type {PlaceService} */ (this.props.placeService);
-
-      const place = getActivePlace(this.props.panelId);
-      const index = places.indexOf(place);
+      const place = panelService.getActivePlace(this.props.panelId);
+      const index = placeService.places.indexOf(place);
 
       const box = /** @type {Box} */ (popover.get_children()[0]);
       box.get_children()[index].grab_focus();
@@ -55,20 +44,14 @@ class PlacePopover extends Component {
   }
 
   render() {
-    const {
-      places,
-      specials,
-      trash,
-    } = /** @type {PlaceService} */ (this.props.placeService);
-
-    let children = places.map(place =>
+    let children = placeService.places.map(place =>
       h(PlaceEntry, {
         panelId: this.props.panelId,
         place,
       }),
     );
 
-    const more = specials.concat(trash || []).map(place =>
+    const more = placeService.specials.concat(placeService.trash || []).map(place =>
       h(PlaceEntry, {
         panelId: this.props.panelId,
         place,
@@ -89,5 +72,4 @@ class PlacePopover extends Component {
   }
 }
 
-exports.PlacePopover = PlacePopover;
-exports.default = inject("panelService", "placeService")(observer(PlacePopover));
+exports.default = observer(PlacePopover);

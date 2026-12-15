@@ -10,7 +10,7 @@ const {
 } = require("mobx");
 const { File } = require("../../domain/File/File");
 const { Tab } = require("../../domain/Tab/Tab");
-const { GioService } = require("../Gio/GioService");
+const { gioService } = require("../Gio/GioService");
 const { autoBind } = require("../Gjs/autoBind");
 
 /**
@@ -133,10 +133,7 @@ class TabService {
     }
   }
 
-  /**
-   * @param {{ gioService: GioService }} props
-   */
-  constructor(props) {
+  constructor() {
     /**
      * @type {{ [ id: number ]: Tab }}
      */
@@ -166,20 +163,9 @@ class TabService {
     /** @type {boolean} */
     this.isGrid = false;
 
-    this.props = props;
-
     this.showHidSys = false;
 
     const self = this;
-
-    /** @type {{ [id: string]: File[] }} */
-    this.visibleFiles = extendObservable(
-      {},
-      {
-        get 0() { return self.getVisibleFiles(0); },
-        get 1() { return self.getVisibleFiles(1); },
-      },
-    );
 
     autoBind(this, TabService.prototype, __filename);
   }
@@ -206,7 +192,7 @@ class TabService {
       return;
     }
     const tab = this.entities[props.id];
-    const visibleFiles = this.visibleFiles[props.id];
+    const visibleFiles = this.getVisibleFiles(props.id);
     tab.selected = tab.selected.filter(
       i => !GLib.pattern_match_simple(props.pattern, visibleFiles[i].name),
     );
@@ -216,10 +202,7 @@ class TabService {
    * @param {number} id
    */
   getCursor(id) {
-    const { cursor } = this.entities[id];
-    const files = this.visibleFiles[id];
-    const file = files[cursor];
-    return file;
+    return this.getVisibleFiles(id)[this.entities[id].cursor];
   }
 
   /**
@@ -227,7 +210,7 @@ class TabService {
    */
   invert(tabId) {
     const tab = this.entities[tabId];
-    tab.selected = this.visibleFiles[tabId]
+    tab.selected = this.getVisibleFiles(tabId)
       .map((_, i) => i)
       .filter(i => !this.isDotdot(tabId, i))
       .filter(i => tab.selected.indexOf(i) === -1);
@@ -239,8 +222,6 @@ class TabService {
    * @param {(error?: Error) => void} callback
    */
   ls(id, uri, callback = noop) {
-    const { gioService } = this.props;
-
     gioService.ls(uri, (error, files) => {
       if (!files) {
         callback(error);
@@ -263,7 +244,7 @@ class TabService {
    * @param {number} tabId
    */
   selectAll(tabId) {
-    this.entities[tabId].selected = this.visibleFiles[tabId]
+    this.entities[tabId].selected = this.getVisibleFiles(tabId)
       .map((_, i) => i)
       .filter(i => !this.isDotdot(tabId, i));
   }
@@ -273,8 +254,8 @@ class TabService {
    * @param {number} id1
    */
   selectDiff(id, id1) {
-    const files = this.visibleFiles[id];
-    const files1 = this.visibleFiles[id1];
+    const files = this.getVisibleFiles(id);
+    const files1 = this.getVisibleFiles(id1);
     /** @type {number[]} */
     const selected = [];
     /** @type {number[]} */
@@ -301,7 +282,7 @@ class TabService {
       return;
     }
     const tab = this.entities[props.id];
-    tab.selected = this.visibleFiles[props.id]
+    tab.selected = this.getVisibleFiles(props.id)
       .map(
         (file, i) =>
           GLib.pattern_match_simple(props.pattern, file.name)
@@ -324,7 +305,7 @@ class TabService {
    */
   set(props) {
     const tab = this.entities[props.id];
-    let visibleFiles = this.visibleFiles[props.id];
+    let visibleFiles = this.getVisibleFiles(props.id);
 
     const cursorUri = visibleFiles.length > tab.cursor
       ? visibleFiles[tab.cursor].uri
@@ -339,7 +320,7 @@ class TabService {
 
     tab.location = props.location;
 
-    visibleFiles = this.visibleFiles[props.id];
+    visibleFiles = this.getVisibleFiles(props.id);
 
     const cursor = visibleFiles.findIndex(file => file.uri === cursorUri);
 
@@ -421,7 +402,7 @@ class TabService {
    * @param {number} index
    */
   isDotdot(id, index) {
-    return this.visibleFiles[id][index].name === "..";
+    return this.getVisibleFiles(id)[index].name === "..";
   }
 }
 
@@ -461,4 +442,4 @@ TabService.sampleFiles = [
   },
 ];
 
-exports.TabService = TabService;
+exports.tabService = new TabService();

@@ -21,7 +21,7 @@ const { Place } = require("../../domain/Place/Place");
 const { GioAsync } = require("../Gio/GioAsync");
 const { GioIcon } = require("../Gio/GioIcon");
 const { autoBind } = require("../Gjs/autoBind");
-const { RefService } = require("../Ref/RefService");
+const { refService } = require("../Ref/RefService");
 const formatSize = require("../Size/formatSize").default;
 
 /**
@@ -97,10 +97,7 @@ class PlaceService {
     return shortNames;
   }
 
-  /**
-   * @param {{ refService: RefService }} props
-   */
-  constructor(props) {
+  constructor() {
     /** @type {Place[]} */
     this.drives = [];
 
@@ -116,8 +113,8 @@ class PlaceService {
 
     /** @type {{ [panelId: number]: Menu | null }} */
     this.menus = Object.defineProperties({}, {
-      0: props.refService.property("placeService.menus.0"),
-      1: props.refService.property("placeService.menus.1"),
+      0: refService.property("placeService.menus.0"),
+      1: refService.property("placeService.menus.1"),
     });
 
     this.MountOperation = MountOperation;
@@ -125,12 +122,10 @@ class PlaceService {
     /** @type {Place[]} */
     this.mounts = [];
 
-    this.props = props;
-
     /** @type {{ [panelId: number]: Popover | null }} */
     this.popovers = Object.defineProperties({}, {
-      0: props.refService.property("placeService.popovers.0"),
-      1: props.refService.property("placeService.popovers.1"),
+      0: refService.property("placeService.popovers.0"),
+      1: refService.property("placeService.popovers.1"),
     });
 
     /** @type {Place} */
@@ -157,8 +152,8 @@ class PlaceService {
 
     /** @type {{ [panelId: number]: Button | null }} */
     this.toggles = Object.defineProperties({}, {
-      0: props.refService.property("placeService.toggles.0"),
-      1: props.refService.property("placeService.toggles.1"),
+      0: refService.property("placeService.toggles.0"),
+      1: refService.property("placeService.toggles.1"),
     });
 
     /** @type {Place | undefined} */
@@ -701,3 +696,4 @@ decorate(PlaceService, {
 });
 
 exports.PlaceService = PlaceService;
+exports.placeService = new PlaceService();

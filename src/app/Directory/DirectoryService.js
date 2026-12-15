@@ -1,27 +1,16 @@
 const { File } = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const nullthrows = require("nullthrows").default;
-const { ClipboardService } = require("../Clipboard/ClipboardService");
-const { DialogService } = require("../Dialog/DialogService");
-const { GioService } = require("../Gio/GioService");
+const { clipboardService } = require("../Clipboard/ClipboardService");
+const { dialogService } = require("../Dialog/DialogService");
+const { gioService } = require("../Gio/GioService");
 const { autoBind } = require("../Gjs/autoBind");
 const { Fun } = require("../Gjs/Fun");
-const { JobService } = require("../Job/JobService");
-const { PanelService } = require("../Panel/PanelService");
+const { jobService } = require("../Job/JobService");
+const { panelService } = require("../Panel/PanelService");
 
 class DirectoryService {
-  /**
-   * @typedef IProps
-   * @property {ClipboardService?} [clipboardService]
-   * @property {DialogService?} [dialogService]
-   * @property {GioService?} [gioService]
-   * @property {JobService?} [jobService]
-   * @property {PanelService?} [panelService]
-   *
-   * @param {IProps} props
-   */
-  constructor(props) {
-    this.props = props;
+  constructor() {
     autoBind(this, DirectoryService.prototype, __filename);
   }
 
@@ -37,13 +26,10 @@ class DirectoryService {
       return;
     }
 
-    const { alert } = nullthrows(this.props.dialogService);
-    const { spawn } = nullthrows(this.props.gioService);
-
     const location = this.getLocation();
 
     if (location.indexOf("file:///") !== 0) {
-      alert("Operation not supported.");
+      dialogService.alert("Operation not supported.");
       return;
     }
 
@@ -54,7 +40,7 @@ class DirectoryService {
       return;
     }
 
-    spawn({
+    gioService.spawn({
       argv,
       cwd: location.replace(/^file:\/\//, ""),
     });
@@ -64,26 +50,22 @@ class DirectoryService {
    * Creates a child directory, prompting for name.
    */
   mkdir() {
-    const { alert, prompt } = nullthrows(this.props.dialogService);
-    const { mkdir } = nullthrows(this.props.gioService);
-    const { refresh } = nullthrows(this.props.panelService);
-
     const location = this.getLocation();
 
-    prompt("Name of the new dir:", "", name => {
+    dialogService.prompt("Name of the new dir:", "", name => {
       if (!name) {
         return;
       }
 
       const uri = this.getChild(location, name);
 
-      mkdir(uri, error => {
+      gioService.mkdir(uri, error => {
         if (error) {
-          alert(error.message);
+          dialogService.alert(error.message);
           return;
         }
 
-        refresh();
+        panelService.refresh();
       });
     });
   }
@@ -93,14 +75,9 @@ class DirectoryService {
    * app marked the list written to clipboard.
    */
   paste() {
-    const { paste } = nullthrows(this.props.clipboardService);
-    const { alert } = nullthrows(this.props.dialogService);
-    const { run } = nullthrows(this.props.jobService);
-    const { refresh } = nullthrows(this.props.panelService);
-
-    paste((_, text) => {
+    clipboardService.paste((_, text) => {
       if (!text) {
-        alert("No text in clipboard.");
+        dialogService.alert("No text in clipboard.");
         return;
       }
 
@@ -108,19 +85,19 @@ class DirectoryService {
       const action = uris.shift();
 
       if (action !== "copy" && action !== "cut") {
-        alert("No files have been copied or cut.");
+        dialogService.alert("No files have been copied or cut.");
         return;
       }
 
       const location = this.getLocation();
 
-      run(
+      jobService.run(
         {
           destUri: location,
           type: action === "cut" ? "mv" : "cp",
           uris,
         },
-        refresh,
+        panelService.refresh,
       );
     });
   }
@@ -131,18 +108,14 @@ class DirectoryService {
    * @param {(string[])=} argv
    */
   terminal(argv) {
-    const { spawn } = nullthrows(this.props.gioService);
-
     const location = this.getLocation();
 
     if (location.indexOf("file:///") !== 0) {
-      const { alert } = nullthrows(this.props.dialogService);
-
-      alert("Operation not supported.");
+      dialogService.alert("Operation not supported.");
       return;
     }
 
-    spawn({
+    gioService.spawn({
       argv: ["x-terminal-emulator"].concat(argv || []),
       cwd: location.replace(/^file:\/\//, ""),
     });
@@ -153,26 +126,22 @@ class DirectoryService {
    * modification time.
    */
   touch() {
-    const { alert, prompt } = nullthrows(this.props.dialogService);
-    const { touch } = nullthrows(this.props.gioService);
-    const { refresh } = nullthrows(this.props.panelService);
-
     const location = this.getLocation();
 
-    prompt("Name of the new file:", "", name => {
+    dialogService.prompt("Name of the new file:", "", name => {
       if (!name) {
         return;
       }
 
       const uri = this.getChild(location, name);
 
-      touch(uri, error => {
+      gioService.touch(uri, error => {
         if (error) {
-          alert(error.message);
+          dialogService.alert(error.message);
           return;
         }
 
-        refresh();
+        panelService.refresh();
       });
     });
   }
@@ -199,12 +168,8 @@ class DirectoryService {
    * @private
    */
   getLocation() {
-    const { getActiveTab } = nullthrows(this.props.panelService);
-
-    const { location } = getActiveTab();
-
-    return location;
+    return panelService.getActiveTab().location;
   }
 }
 
-exports.DirectoryService = DirectoryService;
+exports.directoryService = new DirectoryService();

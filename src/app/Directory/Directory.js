@@ -2,7 +2,7 @@ const Gdk = imports.gi.Gdk;
 const { DragAction } = Gdk;
 const { TreeView } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { assign, isEqual, range } = require("lodash");
 const {
   action,
@@ -12,18 +12,18 @@ const {
   extendObservable,
   observable,
 } = require("mobx");
-const { ActionService } = require("../Action/ActionService");
-const { CursorService } = require("../Cursor/CursorService");
+const { actionService } = require("../Action/ActionService");
+const { cursorService } = require("../Cursor/CursorService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { JobService } = require("../Job/JobService");
+const { jobService } = require("../Job/JobService");
 const { ListStore } = require("../List/ListStore");
-const { PanelService } = require("../Panel/PanelService");
-const { PlaceService } = require("../Place/PlaceService");
-const { RefService } = require("../Ref/RefService");
-const { SelectService } = require("../Select/SelectService");
-const { TabService } = require("../Tab/TabService");
-const { WindowService } = require("../Window/WindowService");
+const { panelService } = require("../Panel/PanelService");
+const { placeService } = require("../Place/PlaceService");
+const { refService } = require("../Ref/RefService");
+const { selectService } = require("../Select/SelectService");
+const { tabService } = require("../Tab/TabService");
+const { windowService } = require("../Window/WindowService");
 const DirectoryFiles = require("./DirectoryFiles").default;
 const { DirectoryCols } = require("./DirectoryFiles");
 const select = require("./select").default;
@@ -41,16 +41,7 @@ const select = require("./select").default;
  * @property {any} which
  *
  * @typedef IProps
- * @property {ActionService?} [actionService]
- * @property {CursorService?} [cursorService]
- * @property {JobService?} [jobService]
  * @property {number} panelId
- * @property {PanelService?} [panelService]
- * @property {PlaceService?} [placeService]
- * @property {RefService?} [refService]
- * @property {SelectService?} [selectService]
- * @property {TabService?} [tabService]
- * @property {WindowService?} [windowService]
  *
  * @extends Component<IProps>
  */
@@ -85,24 +76,15 @@ class Directory extends Component {
   }
 
   get files() {
-    const { visibleFiles } =
-      /** @type {TabService} */ (this.props.tabService);
-
-    return visibleFiles[this.tabId];
+    return tabService.getVisibleFiles(this.tabId);
   }
 
   get tab() {
-    const { entities } =
-      /** @type {TabService} */ (this.props.tabService);
-
-    return entities[this.tabId];
+    return tabService.entities[this.tabId];
   }
 
   get tabId() {
-    const { getActiveTabId } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    return getActiveTabId(this.props.panelId);
+    return panelService.getActiveTabId(this.props.panelId);
   }
 
   /**
@@ -131,9 +113,7 @@ class Directory extends Component {
   }
 
   componentDidMount() {
-    const { get } =
-      /** @type {ActionService} */ (this.props.actionService);
-
+    const { get } = actionService;
     this.handlers = {
       [Gdk.KEY_BackSpace]: { none: get("panelService.levelUp").handler },
       [Gdk.KEY_F2]: { none: get("windowService.refresh").handler },
@@ -164,12 +144,7 @@ class Directory extends Component {
   }
 
   focusIfActive() {
-    const { activeId } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    const isActive = activeId === this.props.panelId;
-
-    if (isActive && this.node) {
+    if (panelService.activeId === this.props.panelId && this.node) {
       this.node.grab_focus();
     }
   }
@@ -178,24 +153,15 @@ class Directory extends Component {
    * @param {number} index
    */
   handleActivated(index) {
-    const { open } =
-      /** @type {CursorService} */ (this.props.cursorService);
-
-    const { cursor } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    cursor(this.props.panelId, index);
-    open();
+    panelService.cursor(this.props.panelId, index);
+    cursorService.open();
   }
 
   /**
    * @param {string} colName
    */
   handleClicked(colName) {
-    const { sorted } =
-      /** @type {TabService} */ (this.props.tabService);
-
-    sorted({
+    tabService.sorted({
       by: colName,
       tabId: this.tabId,
     });
@@ -206,17 +172,9 @@ class Directory extends Component {
    */
   handleCursor(ev) {
     const { index, mouseEvent } = ev;
-
-    const { cursor } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    cursor(this.props.panelId, index);
-
+    panelService.cursor(this.props.panelId, index);
     if (mouseEvent) {
-        const { menu } =
-          /** @type {SelectService} */ (this.props.selectService);
-
-        menu({ mouseEvent });
+        selectService.menu({ mouseEvent });
     }
   }
 
@@ -227,11 +185,7 @@ class Directory extends Component {
    * @param {{ set_uris(uris: string[]): void }} selectionData
    */
   handleDrag(_node, _dragContext, selectionData) {
-    const { getUris } =
-      /** @type {SelectService} */ (this.props.selectService);
-
-    const uris = getUris();
-    selectionData.set_uris(uris);
+    selectionData.set_uris(selectService.getUris());
   }
 
   /**
@@ -242,21 +196,15 @@ class Directory extends Component {
    * @param {{ get_uris(): string[] }} selectionData
    */
   handleDrop(_node, dragContext, _x, _y, selectionData) {
-    const { run } =
-      /** @type {JobService} */ (this.props.jobService);
-
-    const { refresh } =
-      /** @type {WindowService} */ (this.props.windowService);
-
     const selectedAction = dragContext.get_selected_action();
     const uris = selectionData.get_uris();
     const { location } = this.tab;
 
-    run({
+    jobService.run({
       destUri: location,
       type: selectedAction === DragAction.MOVE ? "mv" : "cp",
       uris,
-    }, refresh);
+    }, windowService.refresh);
   }
   // tslint-enable: variable-name
 
@@ -264,9 +212,6 @@ class Directory extends Component {
    * @param {KeyPressEvent} ev
    */
   handleKeyPressEvent(ev) {
-    const tabService =
-      /** @type {TabService} */ (this.props.tabService);
-
     const { cursor, selected } = this.tab;
 
     const state = {
@@ -291,10 +236,7 @@ class Directory extends Component {
 
     switch (ev.which) {
       case Gdk.KEY_Menu:
-        const { menu } =
-          /** @type {SelectService} */ (this.props.selectService);
-
-        menu({
+        selectService.menu({
           keyEvent: ev.nativeEvent,
           rect: ev.rect,
           win: ev.win,
@@ -303,34 +245,25 @@ class Directory extends Component {
 
       case Gdk.KEY_ISO_Left_Tab:
       case Gdk.KEY_Tab:
-        const { nextTab, prevTab, toggleActive } =
-          /** @type {PanelService} */ (this.props.panelService);
-
         if (ev.ctrlKey && ev.shiftKey) {
-          prevTab();
+          panelService.prevTab();
         } else if (ev.ctrlKey) {
-          nextTab();
+          panelService.nextTab();
         } else {
-          toggleActive();
+          panelService.toggleActive();
         }
         return true;
 
       case Gdk.KEY_1:
         if (ev.altKey) {
-          const { list } =
-            /** @type {PlaceService} */ (this.props.placeService);
-
-          list(0);
+          placeService.list(0);
           return true;
         }
         break;
 
       case Gdk.KEY_2:
         if (ev.altKey) {
-          const { list } =
-            /** @type {PlaceService} */ (this.props.placeService);
-
-          list(1);
+          placeService.list(1);
           return true;
         }
         break;
@@ -356,8 +289,7 @@ class Directory extends Component {
    * @param {TreeView} node
    */
   handleLayout(node) {
-    const { set } = /** @type {RefService} */ (this.props.refService);
-    set("panel" + this.props.panelId)(node);
+    refService.set("panel" + this.props.panelId)(node);
     this.focusIfActive();
   }
 
@@ -366,15 +298,12 @@ class Directory extends Component {
    */
   handleSelected(index) {
     let { selected } = this.tab;
-    selected =
+    panelService.selected(
+      this.props.panelId,
       selected.indexOf(index) === -1
         ? selected.concat(index)
-        : selected.filter(x => x !== index);
-
-    const panelService =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    panelService.selected(this.props.panelId, selected);
+        : selected.filter(x => x !== index)
+    );
   }
 
   /**
@@ -402,12 +331,9 @@ class Directory extends Component {
   }
 
   render() {
-    const { isGrid } =
-      /** @type {TabService} */ (this.props.tabService);
-
     const { cursor } = this.tab;
 
-    if (isGrid) {
+    if (tabService.isGrid) {
       return (
         h("icon-view", {
           activatedCallback: this.handleActivated,
@@ -451,16 +377,4 @@ decorate(Directory, {
   ref: action,
 });
 
-exports.Directory = Directory;
-
-exports.default = inject(
-  "actionService",
-  "cursorService",
-  "jobService",
-  "panelService",
-  "placeService",
-  "refService",
-  "selectService",
-  "tabService",
-  "windowService",
-)(observer(Directory));
+exports.default = observer(Directory);

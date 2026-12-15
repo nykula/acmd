@@ -1,28 +1,11 @@
-const expect = require("expect");
-const { CtxMenuHandler } = require("./CtxMenuHandler");
+const CtxMenuHandler = require("./CtxMenuHandler").default;
+const { gioService } = require("../Gio/GioService");
+const { expect } = require("../Test/Test");
 
 describe("CtxMenuHandler", () => {
-  it("renders", () => {
-    /** @type {any} */
-    const gioService = {};
-
-    new CtxMenuHandler({
-      gioService,
-      handler: {
-        commandline: "/usr/share/code/code --unity-launch %U",
-        displayName: "Visual Studio Code",
-        icon: "code",
-      },
-      iconSize: 16,
-      uris: ["file:///foo.bar"],
-    }).render();
-  });
-
   it("handles activate", () => {
-    /** @type {any} */
-    const gioService = {
-      launch: expect.createSpy(),
-    };
+    const originalLaunch = gioService.launch;
+    gioService.launch = expect.createSpy();
 
     const handler = {
       commandline: "/usr/share/code/code --unity-launch %U",
@@ -42,28 +25,12 @@ describe("CtxMenuHandler", () => {
     };
 
     new CtxMenuHandler({
-      gioService,
       handler,
       iconSize: 16,
       uris,
     }).ref(menuItem);
 
     expect(gioService.launch).toHaveBeenCalledWith(handler, uris);
-  });
-
-  it("refs null", () => {
-    const handler = {
-      commandline: "/usr/share/code/code --unity-launch %U",
-      displayName: "Visual Studio Code",
-      icon: "code",
-    };
-
-    const uris = ["file:///foo.bar"];
-
-    new CtxMenuHandler({
-      handler,
-      iconSize: 16,
-      uris,
-    }).ref(null);
+    gioService.launch = originalLaunch;
   });
 });

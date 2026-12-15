@@ -8,7 +8,7 @@ const { WorkerProps } = require("../../domain/Gio/WorkerProps");
 const { WorkerProgress } = require("../../domain/Gio/WorkerProgress");
 const { WorkerSuccess } = require("../../domain/Gio/WorkerSuccess");
 const { autoBind } = require("../Gjs/autoBind");
-const { RefService } = require("../Ref/RefService");
+const { refService } = require("../Ref/RefService");
 
 /**
  * Spawns, stops, continues and interrupts subprocesses.
@@ -21,12 +21,8 @@ class JobService {
     return this.pids.filter(pid => !!this.jobs[pid]);
   }
 
-  /**
-   * @param {{ refService: RefService }} props
-   */
-  constructor(props) {
+  constructor() {
     this.DataInputStream = DataInputStream;
-    this.props = props;
     this.Subprocess = Subprocess;
 
     /** @type {{ [pid: number]: WorkerProgress }} */
@@ -65,8 +61,6 @@ class JobService {
    * Displays progress of active workers.
    */
   list() {
-    const { refService } = this.props;
-
     /** @type {Popover} */
     const jobs = refService.get("jobs");
 
@@ -222,4 +216,4 @@ decorate(JobService, {
   watch: action,
 });
 
-exports.JobService = JobService;
+exports.jobService = new JobService();

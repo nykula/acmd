@@ -1,19 +1,12 @@
 const { Box, Label, Orientation, Popover, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { RefService } = require("../Ref/RefService");
+const { refService } = require("../Ref/RefService");
 const Job = require("./Job").default;
-const { JobService } = require("./JobService");
+const { jobService } = require("./JobService");
 
-/**
- * @typedef IProps
- * @property {JobService?} [jobService]
- * @property {RefService?} [refService]
- *
- * @extends Component<IProps>
- */
 class Jobs extends Component {
   /**
    * @param {IProps} props
@@ -27,10 +20,7 @@ class Jobs extends Component {
    * @param {Popover} popover
    */
   usePopover(popover) {
-    const { set } =
-      /** @type {RefService} */ (this.props.refService);
-
-    set("jobs")(popover);
+    refService.set("jobs")(popover);
   }
 
   render() {
@@ -41,8 +31,7 @@ class Jobs extends Component {
       }),
     ];
 
-    const { statefulPids } =
-      /** @type {JobService} */ (this.props.jobService);
+    const { statefulPids } = jobService;
 
     if (statefulPids.length) {
       inner.splice(0);
@@ -75,5 +64,4 @@ class Jobs extends Component {
   }
 }
 
-exports.Jobs = Jobs;
-exports.default = inject("jobService", "refService")(observer(Jobs));
+exports.default = observer(Jobs);

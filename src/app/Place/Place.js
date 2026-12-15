@@ -1,18 +1,16 @@
 const { Box, Button, Label, Orientation, Separator } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { PanelService } = require("../Panel/PanelService");
+const { panelService } = require("../Panel/PanelService");
 const PlacePopover = require("./PlacePopover").default;
-const { PlaceService } = require("./PlaceService");
+const { placeService } = require("./PlaceService");
 const PlaceToggle = require("./PlaceToggle").default;
 
 /**
  * @typedef IProps
  * @property {number} panelId
- * @property {PanelService?} [panelService]
- * @property {PlaceService?} [placeService]
  *
  * @extends Component<IProps>
  */
@@ -26,17 +24,11 @@ class Place extends Component {
   }
 
   handleLevelUp() {
-    const { levelUp } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    levelUp(this.props.panelId);
+    panelService.levelUp(this.props.panelId);
   }
 
   handleRoot() {
-    const { root } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    root(this.props.panelId);
+    panelService.root(this.props.panelId);
   }
 
   /**
@@ -58,13 +50,7 @@ class Place extends Component {
   }
 
   render() {
-    const { getActivePlace } =
-      /** @type {PanelService} */ (this.props.panelService);
-
-    const { status } =
-      /** @type {PlaceService} */ (this.props.placeService);
-
-    const activePlace = getActivePlace(this.props.panelId);
+    const activePlace = panelService.getActivePlace(this.props.panelId);
 
     return (
       h(Box, { expand: false }, [
@@ -74,7 +60,7 @@ class Place extends Component {
         ]),
 
         h(Box, { border_width: 4, expand: true }, [
-          h(Label, { label: status(activePlace) }),
+          h(Label, { label: placeService.status(activePlace) }),
         ]),
 
         h(Separator, { orientation: Orientation.VERTICAL }),
@@ -101,5 +87,4 @@ class Place extends Component {
   }
 }
 
-exports.Place = Place;
-exports.default = inject("panelService", "placeService")(observer(Place));
+exports.default = observer(Place);

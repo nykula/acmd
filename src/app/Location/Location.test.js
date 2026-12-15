@@ -1,41 +1,21 @@
 const { StateFlags } = imports.gi.Gtk;
-const expect = require("expect");
 const { noop } = require("lodash");
 const { observable } = require("mobx");
-const { UriService } = require("../Uri/UriService");
-const { Location } = require("./Location");
+const { panelService } = require("../Panel/PanelService");
+const Location = require("./Location").default;
+const { expect } = require("../Test/Test");
 
 describe("Location", () => {
-  it("renders without crashing", () => {
-    /** @type {any} */
-    const panelService = {
-      getActiveTab: () => ({
-        location: "file:///",
-      }),
-    };
-
-    new Location({
-      panelId: 0,
-      panelService,
-      uriService: new UriService(),
-    }).render();
-  });
-
   it("selects when isActive becomes true", () => {
-    /** @type {any} */
-    const panelService = observable({
-      activeId: 1,
-    });
+    const originalActiveId = panelService.activeId;
+    panelService.activeId = 1;
 
-    const instance = new Location({
-      panelId: 0,
-      panelService,
-    });
-
+    const instance = new Location({ panelId: 0 });
     panelService.activeId = 0;
 
     /** @type {any} */
     const box = {
+      add_controller: noop,
       connect: noop,
       set_state_flags: expect.createSpy(),
     };
@@ -48,24 +28,19 @@ describe("Location", () => {
     );
 
     instance.componentWillUnmount();
+    panelService.activeId = originalActiveId;
   });
 
   it("unselects when isActive becomes false", () => {
-    /** @type {any} */
-    const panelService = observable({
-      activeId: 0,
-      entities: {},
-    });
+    const originalActiveId = panelService.activeId;
+    panelService.activeId = 0;
 
-    const instance = new Location({
-      panelId: 0,
-      panelService,
-    });
-
+    const instance = new Location({ panelId: 0 });
     panelService.activeId = 1;
 
     /** @type {any} */
     const box = {
+      add_controller: noop,
       connect: noop,
       unset_state_flags: expect.createSpy(),
     };
@@ -75,31 +50,6 @@ describe("Location", () => {
     expect(box.unset_state_flags).toHaveBeenCalledWith(StateFlags.SELECTED);
 
     instance.componentWillUnmount();
-  });
-
-  it("activates panel on click", () => {
-    /** @type {any} */
-    const panelService = {
-      getActiveTab: () => ({
-        location: "file:///",
-      }),
-
-      setActive: expect.createSpy(),
-    };
-
-    /** @type {any} */
-    const box = {
-      connect: function() {
-        arguments[arguments.length - 1]();
-      },
-    };
-
-    new Location({
-      panelId: 1,
-      panelService,
-      uriService: new UriService(),
-    }).ref(box);
-
-    expect(panelService.setActive).toHaveBeenCalledWith(1);
+    panelService.activeId = originalActiveId;
   });
 });

@@ -1,20 +1,17 @@
 const { DragAction } = imports.gi.Gdk;
 const { Button } = imports.gi.Gtk;
 const { Component } = require("inferno");
-const { inject, observer } = require("inferno-mobx");
+const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
 const { Drag } = require("../Drag/Drag");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { JobService } = require("../Job/JobService");
-const { PanelService } = require("../Panel/PanelService");
-const { SelectService } = require("../Select/SelectService");
+const { jobService } = require("../Job/JobService");
+const { panelService } = require("../Panel/PanelService");
+const { selectService } = require("../Select/SelectService");
 
 /**
  * @typedef IProps
- * @property {JobService?} [jobService]
- * @property {PanelService?} [panelService]
- * @property {SelectService?} [selectService]
  * @property {string} label
  *
  * @extends Component<IProps>
@@ -32,19 +29,15 @@ class ActionBarRm extends Component {
    * @param {{ uris: string[] }} ev
    */
   handleDrop(ev) {
-    const { run } = nullthrows(this.props.jobService);
-    const { refresh } = nullthrows(this.props.panelService);
-
-    run({
+    jobService.run({
       destUri: "",
       type: "rm",
       uris: ev.uris,
-    }, refresh);
+    }, panelService.refresh);
   }
 
   handlePressed() {
-    const { rm } = nullthrows(this.props.selectService);
-    rm();
+    selectService.rm();
   }
 
   /**
@@ -72,7 +65,4 @@ class ActionBarRm extends Component {
   }
 }
 
-exports.ActionBarRm = ActionBarRm;
-exports.default = inject("jobService", "panelService", "selectService")(observer(
-  ActionBarRm,
-));
+exports.default = observer(ActionBarRm);

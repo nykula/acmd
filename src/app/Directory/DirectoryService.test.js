@@ -1,17 +1,18 @@
-const expect = require("expect");
 const { noop } = require("lodash");
-const { GioService } = require("../Gio/GioService");
-const { DirectoryService } = require("./DirectoryService");
+const { dialogService } = require("../Dialog/DialogService");
+const { directoryService } = require("./DirectoryService");
+const { gioService } = require("../Gio/GioService");
+const { panelService } = require("../Panel/PanelService");
+const { expect } = require("../Test/Test");
 
 describe("DirectoryService", () => {
   it("makes child directory", () => {
-    /** @type {any} */
-    const dialogService = {
-      prompt: function() {
-        arguments[arguments.length - 1]("someDir");
-      },
+    const originalPrompt = dialogService.prompt;
+    dialogService.prompt = function() {
+      arguments[arguments.length - 1]("someDir");
     };
 
+    const originalGio = gioService.Gio;
     /** @type {any} */
     const Gio = {
       File: {
@@ -23,33 +24,28 @@ describe("DirectoryService", () => {
         }),
       },
     };
+    gioService.Gio = Gio;
 
-    /** @type {any} */
-    const panelService = {
-      getActiveTab: () => ({ location: "file:///" }),
-      refresh: expect.createSpy(),
-    };
-
-    const directoryService = new DirectoryService({
-      dialogService,
-      gioService: new GioService(Gio),
-      panelService,
-    });
+    const originalRefresh = panelService.refresh;
+    panelService.refresh = expect.createSpy();
 
     directoryService.mkdir();
     expect(panelService.refresh).toHaveBeenCalled();
+
+    dialogService.prompt = originalPrompt;
+    gioService.Gio = originalGio;
+    panelService.refresh = originalRefresh;
   });
 
   it("makes child directory, alerting on error", () => {
-    /** @type {any} */
-    const dialogService = {
-      alert: expect.createSpy(),
-
-      prompt: function() {
-        arguments[arguments.length - 1]("someDir");
-      },
+    const originalAlert = dialogService.alert;
+    const originalPrompt = dialogService.prompt;
+    dialogService.alert = expect.createSpy();
+    dialogService.prompt = function() {
+      arguments[arguments.length - 1]("someDir");
     };
 
+    const originalGio = gioService.Gio;
     /** @type {any} */
     const Gio = {
       File: {
@@ -63,24 +59,25 @@ describe("DirectoryService", () => {
         }),
       },
     };
+    gioService.Gio = Gio;
 
-    /** @type {any} */
-    const panelService = {
-      getActiveTab: () => ({ location: "trash:///" }),
-      refresh: noop,
-    };
-
-    const directoryService = new DirectoryService({
-      dialogService,
-      gioService: new GioService(Gio),
-      panelService,
-    });
+    const originalGetActiveTab = panelService.getActiveTab;
+    const originalRefresh = panelService.refresh;
+    panelService.getActiveTab = () => ({ location: "trash:///" });
+    panelService.refresh = noop;
 
     directoryService.mkdir();
     expect(dialogService.alert).toHaveBeenCalledWith("Not supported.");
+
+    dialogService.alert = originalAlert;
+    dialogService.prompt = originalPrompt;
+    gioService.Gio = originalGio;
+    panelService.getActiveTab = originalGetActiveTab;
+    panelService.refresh = originalRefresh;
   });
 
   it("opens terminal", () => {
+    const originalGio = gioService.Gio;
     /** @type {any} */
     const Gio = {
       SubprocessLauncher: function() {
@@ -89,17 +86,10 @@ describe("DirectoryService", () => {
         this.spawnv = noop;
       },
     };
-
-    /** @type {any} */
-    const panelService = {
-      getActiveTab: () => ({ location: "file:///" }),
-    };
-
-    const directoryService = new DirectoryService({
-      gioService: new GioService(Gio),
-      panelService,
-    });
+    gioService.Gio = Gio;
 
     directoryService.terminal();
+
+    gioService.Gio = originalGio;
   });
 });

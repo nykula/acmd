@@ -1,16 +1,17 @@
-const expect = require("expect");
 const { toJS } = require("mobx");
 const { Place } = require("../../domain/Place/Place");
-const { TabService } = require("../Tab/TabService");
-const { EmptyProps } = require("../Test/Test");
-const { PanelService } = require("./PanelService");
+const { placeService } = require("../Place/PlaceService");
+const { tabService } = require("../Tab/TabService");
+const { expect } = require("../Test/Test");
+const { panelService } = require("./PanelService");
 
 describe("PanelService", () => {
   it("creates tab, cloning active tab in active panel", () => {
+    const originalEntities = tabService.entities;
+
     /** @type {any[]} */
     const files = [{ name: "foo" }, { name: "bar" }];
 
-    const tabService = new TabService(EmptyProps);
     tabService.entities[0] = {
       cursor: 1,
       files,
@@ -19,7 +20,9 @@ describe("PanelService", () => {
       sortedBy: "-date",
     };
 
-    const panelService = new PanelService({ tabService });
+    const originalActiveId = panelService.activeId;
+    const originalPanelEntities = panelService.entities;
+
     panelService.activeId = 0;
     panelService.entities[0] = {
       activeTabId: 0,
@@ -40,65 +43,61 @@ describe("PanelService", () => {
     expect(tab.location).toBe("file:///");
     expect(tab.selected.length).toBe(0);
     expect(tab.sortedBy).toBe("-date");
+
+    tabService.entities = originalEntities;
+    panelService.activeId = originalActiveId;
+    panelService.entities = originalPanelEntities;
   });
 
   it("opens location of source in destination", () => {
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        0: { location: "file:///tmp" },
-        1: {},
-      },
+    const originalEntities = tabService.entities;
+    const originalLs = tabService.ls;
 
-      ls: expect.createSpy(),
+    tabService.entities = {
+      0: { location: "file:///tmp" },
+      1: {},
     };
+    tabService.ls = expect.createSpy();
 
-    const panelService = new PanelService({ tabService });
     panelService.setActiveTab(0);
     panelService.equal();
 
     expect(tabService.ls).toHaveBeenCalledWith(1, "file:///tmp");
+
+    tabService.entities = originalEntities;
+    tabService.ls = originalLs;
   });
 
   it("lists files", () => {
-    /** @type {any} */
-    const dialogService = {};
-
-    /** @type {any} */
-    const placeService = {};
-
-    /** @type {any} */
-    const tabService = {
-      ls: function() {
-        arguments[arguments.length - 1]();
-      },
+    const originalLs = tabService.ls;
+    tabService.ls = function() {
+      arguments[arguments.length - 1]();
     };
 
-    const panelService = new PanelService({
-      dialogService,
-      placeService,
-      tabService,
-    });
+    const originalEntities = panelService.entities;
 
-    panelService.entities[0].activeTabId = 0;
-    panelService.entities[0].history = ["file:///"];
-    panelService.entities[0].now = 0;
+    panelService.entities[0] = {
+      activeTabId: 0,
+      history: ["file:///"],
+      now: 0,
+      tabIds: [0],
+    };
     panelService.ls("file:///tmp", 0);
 
     expect(panelService.entities[0].history.length).toBe(2);
     expect(panelService.entities[0].now).toBe(1);
+
+    tabService.ls = originalLs;
+    panelService.entities = originalEntities;
   });
 
   it("switches panel to next tab", () => {
-    const panelService = new PanelService({});
-
-    const entities = {
-      "0": {
-        activeTabId: 0,
-        tabIds: [0, 2, 8],
-      },
+    const originalEntities = panelService.entities;
+    panelService.entities[0] = {
+      activeTabId: 0,
+      history: [],
+      tabIds: [0, 2, 8],
     };
-    panelService.entities = entities;
 
     panelService.nextTab();
     expect(panelService.entities[0].activeTabId).toBe(2);
@@ -108,14 +107,20 @@ describe("PanelService", () => {
 
     panelService.nextTab();
     expect(panelService.entities[0].activeTabId).toBe(0);
+
+    panelService.entities = originalEntities;
   });
 
   it("switches panel to prev tab", () => {
-    const panelService = new PanelService({});
+    const originalActiveId = panelService.activeId;
+    const originalEntities = panelService.entities;
 
     panelService.activeId = 0;
-    panelService.entities[0].activeTabId = 0;
-    panelService.entities[0].tabIds = [0, 2, 8];
+    panelService.entities[0] = {
+      activeTabId: 0,
+      history: [],
+      tabIds: [0, 2, 8],
+    };
 
     panelService.prevTab();
     expect(panelService.entities[0].activeTabId).toBe(8);
@@ -125,12 +130,12 @@ describe("PanelService", () => {
 
     panelService.prevTab();
     expect(panelService.entities[0].activeTabId).toBe(0);
+
+    panelService.activeId = originalActiveId;
+    panelService.entities = originalEntities;
   });
 
   it("opens place, mounting if no root", () => {
-    /** @type {any} */
-    const dialogService = {};
-
     /** @type {Place} */
     const place = {
       canUnmount: false,
@@ -146,57 +151,52 @@ describe("PanelService", () => {
 
     const handleUuid = expect.createSpy();
 
-    /** @type {any} */
-    const placeService = {
-      getActive: () => false,
+    const originalGetActive = placeService.getActive;
+    const originalMountUuid = placeService.mountUuid;
 
-      /**
-       * @param {string} uuid
-       * @param {() => void} callback
-       */
-      mountUuid(uuid, callback) {
-        handleUuid(uuid);
-        place.rootUri = "file:///media/System";
-        callback();
-      },
+    placeService.getActive = () => false;
+    /**
+      * @param {string} uuid
+      * @param {() => void} callback
+      */
+    placeService.mountUuid = (uuid, callback) => {
+      handleUuid(uuid);
+      place.rootUri = "file:///media/System";
+      callback();
     };
 
     const handleLocation = expect.createSpy();
 
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        0: {},
-        1: {},
-      },
+    const originalEntities = tabService.entities;
+    const originalLs = tabService.ls;
 
-      /**
-       * @param {number} _
-       * @param {string} uri
-       * @param {() => void} callback
-       */
-      ls(_, uri, callback) {
-        handleLocation(uri);
-        callback();
-      },
+    tabService.entities = {
+      0: {},
+      1: {},
     };
-
-    const panelService = new PanelService({
-      dialogService,
-      placeService,
-      tabService,
-    });
+    /**
+      * @param {number} _
+      * @param {string} uri
+      * @param {() => void} callback
+      */
+    tabService.ls = (_, uri, callback) => {
+      handleLocation(uri);
+      callback();
+    };
 
     panelService.openPlace(0, place);
 
     expect(handleUuid).toHaveBeenCalledWith("random-uuid");
     expect(handleLocation).toHaveBeenCalledWith("file:///media/System");
+
+    placeService.getActive = originalGetActive;
+    placeService.mountUuid = originalMountUuid;
+
+    tabService.entities = originalEntities;
+    tabService.ls = originalLs;
   });
 
   it("opens place, taking location from other panel if same root", () => {
-    /** @type {any} */
-    const dialogService = {};
-
     /** @type {Place} */
     const otherPlace = {
       canUnmount: false,
@@ -210,75 +210,61 @@ describe("PanelService", () => {
       uuid: null,
     };
 
-    /** @type {any} */
-    const placeService = {
-      getActive: () => otherPlace,
-    };
+    const originalGetActive = placeService.getActive;
+    placeService.getActive = () => otherPlace;
 
     const handleLocation = expect.createSpy();
 
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        0: {},
-        1: { location: "file:///usr/share" },
-      },
+    const originalEntities = tabService.entities;
+    const originalLs = tabService.ls;
 
-      /**
-       * @param {number} _
-       * @param {string} uri
-       * @param {() => void} callback
-       */
-      ls(_, uri, callback) {
-        handleLocation(uri);
-        callback();
-      },
+    tabService.entities = {
+      0: {},
+      1: { location: "file:///usr/share" },
     };
-
-    const panelService = new PanelService({
-      dialogService,
-      placeService,
-      tabService,
-    });
+    /**
+     * @param {number} _
+     * @param {string} uri
+     * @param {() => void} callback
+     */
+    tabService.ls = (_, uri, callback) => {
+      handleLocation(uri);
+      callback();
+    };
 
     panelService.openPlace(0, otherPlace);
     expect(handleLocation).toHaveBeenCalledWith("file:///usr/share");
+
+    placeService.getActive = originalGetActive;
+    tabService.entities = originalEntities;
+    tabService.ls = originalLs;
   });
 
   it("opens place", () => {
-    /** @type {any} */
-    const dialogService = {};
+    const originalActiveId = panelService.activeId;
 
-    /** @type {any} */
-    const placeService = {
-      getActive: () => false,
-    };
+    const originalGetActive = placeService.getActive;
+    placeService.getActive = () => false;
 
     const handleLocation = expect.createSpy();
 
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        0: {},
-        1: {},
-      },
+    const originalEntities = tabService.entities;
+    const originalLs = tabService.ls;
 
-      /**
-       * @param {number} _
-       * @param {string} uri
-       * @param {() => void} callback
-       */
-      ls(_, uri, callback) {
-        handleLocation(uri);
-        callback();
-      },
+    tabService.entities = {
+      0: {},
+      1: {},
     };
 
-    const panelService = new PanelService({
-      dialogService,
-      placeService,
-      tabService,
-    });
+    /**
+     * @param {number} _
+     * @param {string} uri
+     * @param {() => void} callback
+     */
+    tabService.ls = (_, uri, callback) => {
+      handleLocation(uri);
+      callback();
+    };
 
     /** @type {Place} */
     const place = {
@@ -297,64 +283,76 @@ describe("PanelService", () => {
 
     expect(panelService.activeId).toBe(1);
     expect(handleLocation).toHaveBeenCalledWith("file:///tmp");
+
+    panelService.activeId = originalActiveId;
+    placeService.getActive = originalGetActive;
+    tabService.entities = originalEntities;
+    tabService.ls = originalLs;
   });
 
   it("removes tab, active if no id", () => {
-    const panelService = new PanelService({});
+    const originalActiveId = panelService.activeId;
+    const originalEntities = panelService.entities;
 
     panelService.activeId = 1;
-    panelService.entities[1].activeTabId = 1;
-    panelService.entities[1].tabIds = [1, 2];
+    panelService.entities[1] = { activeTabId: 1, tabIds: [1, 2] };
 
     panelService.removeTab();
 
     expect(panelService.entities[1].activeTabId).toBe(2);
     expect(toJS(panelService.entities[1].tabIds)).toEqual([2]);
+
+    panelService.activeId = originalActiveId;
+    panelService.entities = originalEntities;
   });
 
   it("removes tab", () => {
-    const panelService = new PanelService({});
+    const originalActiveId = panelService.activeId;
+    const originalEntities = panelService.entities;
 
     panelService.activeId = 1;
-    panelService.entities[1].activeTabId = 1;
-    panelService.entities[1].tabIds = [1, 2];
+    panelService.entities[1] = { activeTabId: 1, tabIds: [1, 2] };
 
     panelService.removeTab(1);
 
     expect(panelService.entities[1].activeTabId).toBe(2);
     expect(toJS(panelService.entities[1].tabIds)).toEqual([2]);
+
+    panelService.activeId = originalActiveId;
+    panelService.entities = originalEntities;
+    panelService.entities[1].activeTabId = 1;
   });
 
   it("sets active tab", () => {
-    const panelService = new PanelService({});
-
-    panelService.entities[0].activeTabId = -1;
-
+    const originalEntities = panelService.entities;
+    panelService.entities[0] = { activeTabId: -1, tabIds: [0] };
     panelService.setActiveTab(0);
-
     expect(panelService.entities[0].activeTabId).toBe(0);
+    panelService.entities = originalEntities;
   });
 
   it("swaps", () => {
-    /** @type {any} */
-    const tabService = {
-      entities: {
-        0: { location: "file:///" },
-        1: { location: "file:///tmp" },
-      },
+    const originalEntities = tabService.entities;
+    const originalLs = tabService.ls;
 
-      ls: expect.createSpy(),
+    tabService.entities = {
+      0: { location: "file:///" },
+      1: { location: "file:///tmp" },
     };
+    tabService.ls = expect.createSpy();
 
-    const panelService = new PanelService({ tabService });
     panelService.swap();
 
     expect(tabService.ls).toHaveBeenCalledWith(0, "file:///tmp");
     expect(tabService.ls).toHaveBeenCalledWith(1, "file:///");
+
+    tabService.entities = originalEntities;
+    tabService.ls = originalLs;
   });
 
   it("toggles active panel", () => {
-    const panelService = new PanelService({});
+    const originalActiveId = panelService.activeId;
+
     panelService.activeId = 0;
 
     panelService.toggleActive();
@@ -362,5 +360,7 @@ describe("PanelService", () => {
 
     panelService.toggleActive();
     expect(panelService.activeId).toBe(0);
+
+    panelService.activeId = originalActiveId;
   });
 });

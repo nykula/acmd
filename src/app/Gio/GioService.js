@@ -319,3 +319,4 @@ class GioService {
 }
 
 exports.GioService = GioService;
+exports.gioService = new GioService();
