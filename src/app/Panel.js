@@ -944,7 +944,7 @@ class PanelInner extends Component {
       ),
       h(Separator),
 
-      h(Box, { expand: false, key: "PLACE" }, [
+      h(Box, { key: "PLACE" }, [
         h(Box, [
           h(
             MenuButton,
@@ -979,7 +979,7 @@ class PanelInner extends Component {
           ]),
         ]),
 
-        h(Box, { border_width: 4, expand: true }, [
+        h(Box, { border_width: 4, hexpand: true }, [
           h(Label, { label: placeService.status(activePlace) }),
         ]),
 

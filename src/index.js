@@ -2,7 +2,13 @@
 
 require("ts-for-gjs");
 const GLib = imports.gi.GLib;
-const { Application, ApplicationWindow } = imports.gi.Gtk;
+const {
+  Application,
+  ApplicationWindow,
+  CssProvider,
+  STYLE_PROVIDER_PRIORITY_APPLICATION,
+  StyleContext,
+} = imports.gi.Gtk;
 const { Component, render } = require("inferno");
 const { h } = require("inferno-hyperscript");
 
@@ -44,6 +50,19 @@ application.connect("startup", () => {
   win.default_width = 800;
   win.default_height = 600;
   win.title = title;
+
+  const css = new CssProvider();
+  css.load_from_string(`
+    box:selected {
+      background: @theme_selected_bg_color;
+      color: @theme_selected_fg_color;
+    }
+  `);
+  StyleContext.add_provider_for_display(
+    win.display,
+    css,
+    STYLE_PROVIDER_PRIORITY_APPLICATION,
+  );
 
   dialogService.win = win;
   directoryService.window = win;
