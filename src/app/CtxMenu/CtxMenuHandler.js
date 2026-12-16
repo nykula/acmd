@@ -4,7 +4,7 @@ const { h } = require("../Gjs/GtkInferno");
 const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { gioService } = require("../Gio/GioService");
-const { FileHandler } = require("../../domain/File/FileHandler");
+const { FileHandler } = require("../schema");
 
 /**
  * @typedef IProps

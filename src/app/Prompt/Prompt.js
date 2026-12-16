@@ -3,10 +3,9 @@ const { EllipsizeMode } = imports.gi.Pango;
 const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
-const { directoryService } = require("../Directory/DirectoryService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { panelService } = require("../Panel/PanelService");
+const { directoryService } = require("../Directory/DirectoryService");
 const { uriService } = require("../Uri/UriService");
 
 class Prompt extends Component {
@@ -37,7 +36,7 @@ class Prompt extends Component {
   }
 
   render() {
-    const { location } = panelService.getActiveTab();
+    const { location } = directoryService.getActiveTab();
     const label = uriService.unescape(location) + "$";
 
     return h(Box, { expand: false }, [

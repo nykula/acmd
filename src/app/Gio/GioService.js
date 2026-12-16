@@ -13,8 +13,7 @@ const GioFile = Gio.File;
 const { MAXINT32, PRIORITY_DEFAULT } = imports.gi.GLib;
 const { waterfall } = require("async");
 const { noop } = require("lodash");
-const { File } = require("../../domain/File/File");
-const { FileHandler } = require("../../domain/File/FileHandler");
+const { File, FileHandler } = require("../schema");
 const { autoBind } = require("../Gjs/autoBind");
 const { GioAsync } = require("./GioAsync");
 

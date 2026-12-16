@@ -1,11 +1,11 @@
 const { FileType } = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const { Component } = require("inferno");
-const { h } = require("../Gjs/GtkInferno");
 const { observer } = require("inferno-mobx");
-const { File } = require("../../domain/File/File");
+const { h } = require("../Gjs/GtkInferno");
 const { autoBind } = require("../Gjs/autoBind");
 const formatSize = require("../Size/formatSize").default;
+const { File } = require("../schema");
 
 /**
  * @typedef IProps

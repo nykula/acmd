@@ -1,33 +1,30 @@
 const { h } = require("../Gjs/GtkInferno");
-const { panelService } = require("../Panel/PanelService");
+const { directoryService } = require("../Directory/DirectoryService");
 const TabListItem = require("./TabListItem").default;
-const { tabService } = require("../Tab/TabService");
 const { expect } = require("../Test/Test");
 
 describe("TabListItem", () => {
   it("requests active tab change on click without crashing", () => {
-    const originalEntities = tabService.entities;
-    tabService.entities =  {
+    const originalTabs = directoryService.tabs;
+    directoryService.tabs =  {
       "0": { location: "file:///" },
       "1": { location: "sftp:///test@example.com/foo/bar" },
     };
 
-    const originalSetActiveTab = panelService.setActiveTab;
-    panelService.setActiveTab = expect.createSpy();
+    const originalSetActiveTab = directoryService.setActiveTab;
+    directoryService.setActiveTab = expect.createSpy();
 
     new TabListItem({
       active: false,
       icon: "",
       id: 0,
       panelId: 1,
-      panelService: panelService,
-      tabService: tabService,
     })
       .handleClicked();
 
-    expect(panelService.setActiveTab).toHaveBeenCalledWith(0);
+    expect(directoryService.setActiveTab).toHaveBeenCalledWith(0);
 
-    panelService.setActiveTab = originalSetActiveTab;
-    tabService.entities = originalEntities;
+    directoryService.setActiveTab = originalSetActiveTab;
+    directoryService.tabs = originalTabs;
   });
 });

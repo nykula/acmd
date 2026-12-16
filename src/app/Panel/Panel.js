@@ -26,18 +26,17 @@ const {
 } = require("mobx");
 const nullthrows = require("nullthrows").default;
 const Directory = require("../Directory/Directory").default;
+const { directoryService } = require("../Directory/DirectoryService");
 const { Drag } = require("../Drag/Drag");
 const { GioIcon } = require("../Gio/GioIcon");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { MouseEvent } = require("../Mouse/MouseEvent");
-const { panelService } = require("./PanelService");
 const PlaceEntry = require("../Place/PlaceEntry").default;
 const PlaceMenu = require("../Place/PlaceMenu").default;
 const { placeService } = require("../Place/PlaceService");
 const formatSize = require("../Size/formatSize").default;
 const TabList = require("../Tab/TabList").default;
-const { tabService } = require("../Tab/TabService");
 const { uriService } = require("../Uri/UriService");
 
 /**
@@ -48,9 +47,9 @@ const { uriService } = require("../Uri/UriService");
  */
 class Panel extends Component {
   get stats() {
-    const tabId = panelService.getActiveTabId(this.props.id);
-    const files = tabService.getVisibleFiles(tabId);
-    const { selected } = tabService.entities[tabId];
+    const tabId = directoryService.getActiveTabId(this.props.id);
+    const files = directoryService.getVisibleTabFiles(tabId);
+    const { selected } = directoryService.tabs[tabId];
 
     return {
       selectedCount: selected.length,
@@ -84,11 +83,11 @@ class Panel extends Component {
   }
 
   handleLevelUp() {
-    panelService.levelUp(this.props.id);
+    directoryService.levelUp(this.props.id);
   }
 
   handleRoot() {
-    panelService.root(this.props.id);
+    directoryService.root(this.props.id);
   }
 
   /** @param {Button | null} button */
@@ -104,7 +103,7 @@ class Panel extends Component {
     if (box) {
       const gesture = new GestureClick();
       gesture.connect("pressed", () => {
-        panelService.setActive(this.props.id);
+        directoryService.setActivePanel(this.props.id);
       });
       box.add_controller(gesture);
     }
@@ -118,7 +117,7 @@ class Panel extends Component {
       placeService.popovers[this.props.id] = popover;
 
       popover.connect("show", () => {
-        const place = panelService.getActivePlace(this.props.id);
+        const place = directoryService.getActivePlace(this.props.id);
         const index = placeService.places.indexOf(place);
 
         const box = /** @type {Box} */ (popover.get_children()[0]);
@@ -135,7 +134,7 @@ class Panel extends Component {
       new Drag(button).onEnter(this.showPlace);
 
       MouseEvent.connectMenu(button, () => {
-        placeService.select(panelService.getActivePlace(this.props.id));
+        placeService.select(directoryService.getActivePlace(this.props.id));
         nullthrows(placeService.menus[this.props.id]).popup_at_widget(
           button,
           Gravity.CENTER,
@@ -159,7 +158,7 @@ class Panel extends Component {
 
   updateSelection() {
     if (this.box) {
-      if (panelService.activeId === this.props.id) {
+      if (directoryService.activePanelId === this.props.id) {
         this.box.set_state_flags(StateFlags.SELECTED, false);
       } else {
         this.box.unset_state_flags(StateFlags.SELECTED);
@@ -168,7 +167,7 @@ class Panel extends Component {
   }
 
   render() {
-    const activePlace = panelService.getActivePlace(this.props.id);
+    const activePlace = directoryService.getActivePlace(this.props.id);
     const { selectedCount, selectedSize, totalCount, totalSize } = this.stats;
     const panelId = this.props.id;
 
@@ -182,7 +181,7 @@ class Panel extends Component {
       placePopoverChildren = placePopoverChildren.concat(h(Separator)).concat(placePopoverMore);
     }
 
-    const { location } = panelService.getActiveTab(this.props.id);
+    const { location } = directoryService.getActiveTab(this.props.id);
     const label = uriService.unescape(location).replace(/\/?$/, "/*");
 
     return (

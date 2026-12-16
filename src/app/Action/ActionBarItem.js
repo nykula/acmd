@@ -4,7 +4,7 @@ const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const ActionBarRm = require("./ActionBarRm").default;
-const { actionService } = require("./ActionService");
+const { directoryService } = require("../Directory/DirectoryService");
 
 /**
  * @typedef IProps
@@ -26,14 +26,14 @@ class ActionBarItem extends Component {
    */
   ref(button) {
     if (button) {
-      button.connect("clicked", actionService.get(this.props.action.id).handler);
+      button.connect("clicked", directoryService[this.props.action.id]);
     }
   }
 
   render() {
     const { id, label, shortcut } = this.props.action;
 
-    if (id === "selectService.rm") {
+    if (id === "rm") {
       return h(ActionBarRm, { label: shortcut + " " + label });
     }
 

@@ -9,14 +9,14 @@ const {
 const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
-const { Place } = require("../../domain/Place/Place");
+const { Place } = require("../schema");
 const { Drag } = require("../Drag/Drag");
 const { GioIcon } = require("../Gio/GioIcon");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { jobService } = require("../Job/JobService");
 const { MouseEvent } = require("../Mouse/MouseEvent");
-const { panelService } = require("../Panel/PanelService");
+const { directoryService } = require("../Directory/DirectoryService");
 const { placeService } = require("../Place/PlaceService");
 
 /**
@@ -48,7 +48,7 @@ class PlaceEntry extends Component {
       destUri: nullthrows(this.props.place.rootUri),
       type: ev.action === DragAction.MOVE ? "mv" : "cp",
       uris: ev.uris,
-    }, panelService.refresh);
+    }, directoryService.refresh);
   }
 
   handleMenu() {
@@ -73,7 +73,7 @@ class PlaceEntry extends Component {
     this.button = button;
 
     button.connect("clicked", () => {
-      panelService.openPlace(this.props.panelId, this.props.place);
+      directoryService.openPlace(this.props.panelId, this.props.place);
       nullthrows(placeService.popovers[this.props.panelId]).hide();
     });
 

@@ -1,8 +1,7 @@
 const { noop } = require("lodash");
 const ActionBarRm = require("./ActionBarRm").default;
 const { jobService } = require("../Job/JobService");
-const { panelService } = require("../Panel/PanelService");
-const { selectService } = require("../Select/SelectService");
+const { directoryService } = require("../Directory/DirectoryService");
 const { expect } = require("../Test/Test");
 
 describe("ActionBarRm", () => {
@@ -10,8 +9,8 @@ describe("ActionBarRm", () => {
     const originalRun = jobService.run;
     jobService.run = expect.createSpy();
 
-    const originalRefresh = panelService.refresh;
-    panelService.refresh = expect.createSpy();
+    const originalRefresh = directoryService.refresh;
+    directoryService.refresh = expect.createSpy();
 
     new ActionBarRm({ label: "" }).handleDrop({
       uris: ["file:///foo.bar"],
@@ -21,17 +20,17 @@ describe("ActionBarRm", () => {
       destUri: "",
       type: "rm",
       uris: ["file:///foo.bar"],
-    }, panelService.refresh);
+    }, directoryService.refresh);
 
     jobService.run = originalRun;
-    panelService.refresh = originalRefresh;
+    directoryService.refresh = originalRefresh;
   });
 
   it("removes selected files on click", () => {
-    const originalRm = selectService.rm;
-    selectService.rm = expect.createSpy();
+    const originalRm = directoryService.rm;
+    directoryService.rm = expect.createSpy();
     new ActionBarRm({ label: "" }).handlePressed();
-    expect(selectService.rm).toHaveBeenCalled();
-    selectService.rm = originalRm;
+    expect(directoryService.rm).toHaveBeenCalled();
+    directoryService.rm = originalRm;
   });
 });

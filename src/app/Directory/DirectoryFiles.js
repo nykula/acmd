@@ -5,12 +5,12 @@ const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { ListStore } = require("../List/ListStore");
-const { tabService } = require("../Tab/TabService");
+const { directoryService } = require("../Directory/DirectoryService");
 const DirectoryFile = require("./DirectoryFile").default;
 
 /**
  * @typedef IProps
- * @property {number} tabId
+ * @property {number} panelId
  *
  * @extends Component<IProps>
  */
@@ -25,8 +25,8 @@ class DirectoryFiles extends Component {
 
   render() {
     const tabId = this.props.tabId;
-    const files = tabService.getVisibleFiles(tabId);
-    const selected = tabService.entities[tabId].selected;
+    const files = directoryService.getVisibleTabFiles(tabId);
+    const selected = directoryService.tabs[tabId].selected;
 
     return (
       h(ListStore, { cols: DirectoryCols }, files.map((file, index) => {

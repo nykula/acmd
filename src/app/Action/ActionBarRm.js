@@ -7,8 +7,7 @@ const { Drag } = require("../Drag/Drag");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { jobService } = require("../Job/JobService");
-const { panelService } = require("../Panel/PanelService");
-const { selectService } = require("../Select/SelectService");
+const { directoryService } = require("../Directory/DirectoryService");
 
 /**
  * @typedef IProps
@@ -33,11 +32,11 @@ class ActionBarRm extends Component {
       destUri: "",
       type: "rm",
       uris: ev.uris,
-    }, panelService.refresh);
+    }, directoryService.refresh);
   }
 
   handlePressed() {
-    selectService.rm();
+    directoryService.rm();
   }
 
   /**

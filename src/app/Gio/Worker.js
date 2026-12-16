@@ -1,8 +1,10 @@
 const { File, FileCopyFlags, FileQueryInfoFlags, FileType } = imports.gi.Gio;
-const { WorkerError } = require("../../domain/Gio/WorkerError");
-const { WorkerProgress } = require("../../domain/Gio/WorkerProgress");
-const { WorkerProps } = require("../../domain/Gio/WorkerProps");
-const { WorkerSuccess } = require("../../domain/Gio/WorkerSuccess");
+const {
+  WorkerError,
+  WorkerProgress,
+  WorkerProps,
+  WorkerSuccess
+} = require("../schema");
 const { autoBind } = require("../Gjs/autoBind");
 
 /**

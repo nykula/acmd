@@ -3,7 +3,7 @@ const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { panelService } = require("../Panel/PanelService");
+const { directoryService } = require("../Directory/DirectoryService");
 const TabListItem = require("./TabListItem").default;
 
 /**
@@ -22,7 +22,7 @@ class TabList extends Component {
   }
 
   render() {
-    const { activeTabId, tabIds } = panelService.entities[this.props.panelId];
+    const { activeTabId, tabIds } = directoryService.panels[this.props.panelId];
 
     return tabIds.length === 1 ? h(Box) : (
       h(Box, tabIds.map(id => (

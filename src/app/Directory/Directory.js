@@ -12,18 +12,13 @@ const {
   extendObservable,
   observable,
 } = require("mobx");
-const { actionService } = require("../Action/ActionService");
-const { cursorService } = require("../Cursor/CursorService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { jobService } = require("../Job/JobService");
 const { ListStore } = require("../List/ListStore");
-const { panelService } = require("../Panel/PanelService");
+const { directoryService } = require("../Directory/DirectoryService");
 const { placeService } = require("../Place/PlaceService");
 const { refService } = require("../Ref/RefService");
-const { selectService } = require("../Select/SelectService");
-const { tabService } = require("../Tab/TabService");
-const { windowService } = require("../Window/WindowService");
 const DirectoryFiles = require("./DirectoryFiles").default;
 const { DirectoryCols } = require("./DirectoryFiles");
 const select = require("./select").default;
@@ -76,15 +71,15 @@ class Directory extends Component {
   }
 
   get files() {
-    return tabService.getVisibleFiles(this.tabId);
+    return directoryService.getVisibleTabFiles(this.tabId);
   }
 
   get tab() {
-    return tabService.entities[this.tabId];
+    return directoryService.tabs[this.tabId];
   }
 
   get tabId() {
-    return panelService.getActiveTabId(this.props.panelId);
+    return directoryService.getActiveTabId(this.props.panelId);
   }
 
   /**
@@ -113,29 +108,28 @@ class Directory extends Component {
   }
 
   componentDidMount() {
-    const { get } = actionService;
     this.handlers = {
-      [Gdk.KEY_BackSpace]: { none: get("panelService.levelUp").handler },
-      [Gdk.KEY_F2]: { none: get("windowService.refresh").handler },
-      [Gdk.KEY_F3]: { none: get("cursorService.view").handler },
-      [Gdk.KEY_F4]: { none: get("cursorService.edit").handler },
-      [Gdk.KEY_F5]: { none: get("oppositeService.cp").handler },
-      [Gdk.KEY_F6]: { none: get("oppositeService.mv").handler },
-      [Gdk.KEY_F7]: { none: get("directoryService.mkdir").handler },
-      [Gdk.KEY_F8]: { none: get("selectService.rm").handler },
-      [Gdk.KEY_a]: { ctrl: get("selectService.selectAll").handler },
-      [Gdk.KEY_b]: { ctrl: get("windowService.showHidSys").handler },
-      [Gdk.KEY_c]: { ctrl: get("selectService.copy").handler },
-      [Gdk.KEY_d]: { ctrl: get("selectService.deselectAll").handler },
-      [Gdk.KEY_e]: { ctrl: get("panelService.equal").handler },
-      [Gdk.KEY_I]: { ctrl: get("selectService.invert").handler },
-      [Gdk.KEY_j]: { ctrl: get("jobService.list").handler },
-      [Gdk.KEY_l]: { ctrl: get("panelService.ls").handler },
-      [Gdk.KEY_t]: { ctrl: get("panelService.createTab").handler },
-      [Gdk.KEY_u]: { ctrl: get("panelService.swap").handler },
-      [Gdk.KEY_v]: { ctrl: get("directoryService.paste").handler },
-      [Gdk.KEY_w]: { ctrl: get("panelService.removeTab").handler },
-      [Gdk.KEY_x]: { ctrl: get("selectService.cut").handler },
+      [Gdk.KEY_BackSpace]: { none: directoryService.levelUp },
+      [Gdk.KEY_F2]: { none: directoryService.refresh },
+      [Gdk.KEY_F3]: { none: directoryService.view },
+      [Gdk.KEY_F4]: { none: directoryService.edit },
+      [Gdk.KEY_F5]: { none: directoryService.cp },
+      [Gdk.KEY_F6]: { none: directoryService.mv },
+      [Gdk.KEY_F7]: { none: directoryService.mkdir },
+      [Gdk.KEY_F8]: { none: directoryService.rm },
+      [Gdk.KEY_a]: { ctrl: directoryService.selectAll },
+      [Gdk.KEY_b]: { ctrl: directoryService.showHidSys },
+      [Gdk.KEY_c]: { ctrl: directoryService.copy },
+      [Gdk.KEY_d]: { ctrl: directoryService.deselectAll },
+      [Gdk.KEY_e]: { ctrl: directoryService.equal },
+      [Gdk.KEY_I]: { ctrl: directoryService.invert },
+      [Gdk.KEY_j]: { ctrl: directoryService.jobs },
+      [Gdk.KEY_l]: { ctrl: directoryService.ls },
+      [Gdk.KEY_t]: { ctrl: directoryService.createTab },
+      [Gdk.KEY_u]: { ctrl: directoryService.swap },
+      [Gdk.KEY_v]: { ctrl: directoryService.paste },
+      [Gdk.KEY_w]: { ctrl: directoryService.removeTab },
+      [Gdk.KEY_x]: { ctrl: directoryService.cut },
     };
   }
 
@@ -144,7 +138,7 @@ class Directory extends Component {
   }
 
   focusIfActive() {
-    if (panelService.activeId === this.props.panelId && this.node) {
+    if (directoryService.activePanelId === this.props.panelId && this.node) {
       this.node.grab_focus();
     }
   }
@@ -153,18 +147,15 @@ class Directory extends Component {
    * @param {number} index
    */
   handleActivated(index) {
-    panelService.cursor(this.props.panelId, index);
-    cursorService.open();
+    directoryService.cursor(this.props.panelId, index);
+    directoryService.open();
   }
 
   /**
    * @param {string} colName
    */
   handleClicked(colName) {
-    tabService.sorted({
-      by: colName,
-      tabId: this.tabId,
-    });
+    directoryService.sorted({ by: colName, id: this.props.panelId });
   }
 
   /**
@@ -172,9 +163,9 @@ class Directory extends Component {
    */
   handleCursor(ev) {
     const { index, mouseEvent } = ev;
-    panelService.cursor(this.props.panelId, index);
+    directoryService.cursor(this.props.panelId, index);
     if (mouseEvent) {
-        selectService.menu({ mouseEvent });
+        directoryService.menu({ mouseEvent });
     }
   }
 
@@ -185,7 +176,7 @@ class Directory extends Component {
    * @param {{ set_uris(uris: string[]): void }} selectionData
    */
   handleDrag(_node, _dragContext, selectionData) {
-    selectionData.set_uris(selectService.getUris());
+    selectionData.set_uris(directoryService.getUris());
   }
 
   /**
@@ -204,7 +195,7 @@ class Directory extends Component {
       destUri: location,
       type: selectedAction === DragAction.MOVE ? "mv" : "cp",
       uris,
-    }, windowService.refresh);
+    }, directoryService.refresh);
   }
   // tslint-enable: variable-name
 
@@ -228,7 +219,7 @@ class Directory extends Component {
       this.handleCursor({ index: nextState.cursor });
 
       if (!isEqual(state.selected.slice(), nextState.selected.slice())) {
-        tabService.selected(this.tabId, nextState.selected);
+        directoryService.selected(this.props.panelId, nextState.selected);
       }
 
       return true;
@@ -236,7 +227,7 @@ class Directory extends Component {
 
     switch (ev.which) {
       case Gdk.KEY_Menu:
-        selectService.menu({
+        directoryService.menu({
           keyEvent: ev.nativeEvent,
           rect: ev.rect,
           win: ev.win,
@@ -246,11 +237,11 @@ class Directory extends Component {
       case Gdk.KEY_ISO_Left_Tab:
       case Gdk.KEY_Tab:
         if (ev.ctrlKey && ev.shiftKey) {
-          panelService.prevTab();
+          directoryService.prevTab();
         } else if (ev.ctrlKey) {
-          panelService.nextTab();
+          directoryService.nextTab();
         } else {
-          panelService.toggleActive();
+          directoryService.toggleActive();
         }
         return true;
 
@@ -298,7 +289,7 @@ class Directory extends Component {
    */
   handleSelected(index) {
     let { selected } = this.tab;
-    panelService.selected(
+    directoryService.selected(
       this.props.panelId,
       selected.indexOf(index) === -1
         ? selected.concat(index)
@@ -333,7 +324,7 @@ class Directory extends Component {
   render() {
     const { cursor } = this.tab;
 
-    if (tabService.isGrid) {
+    if (directoryService.isGrid) {
       return (
         h("icon-view", {
           activatedCallback: this.handleActivated,

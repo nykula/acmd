@@ -3,8 +3,7 @@ const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { panelService } = require("../Panel/PanelService");
-const { tabService } = require("../Tab/TabService");
+const { directoryService } = require("../Directory/DirectoryService");
 const ToggleButton = require("../ToggleButton/ToggleButton").default;
 
 /**
@@ -26,13 +25,13 @@ class TabListItem extends Component {
   }
 
   handleClicked() {
-    panelService.setActiveTab(this.props.id);
+    directoryService.setActiveTab(this.props.id);
   }
 
   render() {
     const { active, icon } = this.props;
 
-    const { location } = tabService.entities[this.props.id];
+    const { location } = directoryService.tabs[this.props.id];
     let text = location.replace(/^.*\//, "") || "/";
 
     return (

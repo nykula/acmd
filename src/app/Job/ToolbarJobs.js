@@ -1,6 +1,7 @@
 const { Button } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
+const { directoryService } = require("../Directory/DirectoryService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { jobService } = require("./JobService");
@@ -22,7 +23,7 @@ class ToolbarJobs extends Component {
   useButton(button) {
     if (button) {
       refService.set("toolbarJobs")(button);
-      button.connect("clicked", jobService.list);
+      button.connect("clicked", directoryService.jobs);
     }
   }
 

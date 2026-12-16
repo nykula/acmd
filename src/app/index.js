@@ -8,7 +8,7 @@ const { Component } = require("inferno");
 const { h } = require("inferno-hyperscript");
 const { dialogService } = require("./Dialog/DialogService");
 const GtkDom = require("./Gjs/GtkDom");
-const { windowService } = require("./Window/WindowService");
+const { directoryService } = require("./Directory/DirectoryService");
 
 class View extends Component {
   /**
@@ -48,7 +48,7 @@ application.connect("startup", () => {
   win.title = title;
 
   dialogService.win = win;
-  windowService.win = win;
+  directoryService.window = win;
 
   render(
     h(View, {
@@ -58,7 +58,7 @@ application.connect("startup", () => {
     /** @type {any} */ (win),
   );
 
-  windowService.refresh();
+  directoryService.refresh();
 
   if (process.env.NODE_ENV === "development" && module.hot) {
     module.hot.accept("./App", () => {

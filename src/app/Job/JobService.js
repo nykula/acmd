@@ -1,14 +1,14 @@
 const { DataInputStream, Subprocess, SubprocessFlags } = imports.gi.Gio;
 const { PRIORITY_LOW } = imports.gi.GLib;
-const { Button, Popover } = imports.gi.Gtk;
 const { noop } = require("lodash");
 const { action, computed, decorate, observable } = require("mobx");
-const { WorkerError } = require("../../domain/Gio/WorkerError");
-const { WorkerProps } = require("../../domain/Gio/WorkerProps");
-const { WorkerProgress } = require("../../domain/Gio/WorkerProgress");
-const { WorkerSuccess } = require("../../domain/Gio/WorkerSuccess");
+const {
+  WorkerError,
+  WorkerProgress,
+  WorkerProps,
+  WorkerSuccess
+} = require("../schema");
 const { autoBind } = require("../Gjs/autoBind");
-const { refService } = require("../Ref/RefService");
 
 /**
  * Spawns, stops, continues and interrupts subprocesses.
@@ -55,21 +55,6 @@ class JobService {
    */
   continue(pid) {
     this.sendSignal(pid, "CONT");
-  }
-
-  /**
-   * Displays progress of active workers.
-   */
-  list() {
-    /** @type {Popover} */
-    const jobs = refService.get("jobs");
-
-    /** @type {Button} */
-    const toolbarJobs = refService.get("toolbarJobs");
-
-    // FIXME: No set_relative_to in GTK4.
-    // jobs.set_relative_to(toolbarJobs);
-    jobs.show();
   }
 
   /**

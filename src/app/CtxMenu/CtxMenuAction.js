@@ -1,7 +1,7 @@
 const { Box, Image, Label, MenuItem } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
-const { actionService } = require("../Action/ActionService");
+const { directoryService } = require("../Directory/DirectoryService");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 
@@ -28,7 +28,7 @@ class CtxMenuAction extends Component {
    */
   ref(menuItem) {
     if (menuItem) {
-      menuItem.connect("activate", actionService.get(this.props.id).handler);
+      menuItem.connect("activate", directoryService[this.props.id]);
     }
   }
 

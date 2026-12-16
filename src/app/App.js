@@ -1,36 +1,35 @@
 const { Box, IconSize, Image, Orientation, Separator } = imports.gi.Gtk;
 const { h } = require("./Gjs/GtkInferno");
 const ActionBarItem = require("../Action/ActionBarItem").default;
-const { actionService } = require("./Action/ActionService");
+const { directoryService } = require("./Directory/DirectoryService");
 const Jobs = require("./Job/Jobs").default;
 const ToolbarJobs = require("./Job/ToolbarJobs").default;
 const Panel = require("./Panel/Panel").default;
 const Places = require("./Place/Places").default;
 const Prompt = require("./Prompt/Prompt").default;
-const { tabService } = require("./Tab/TabService");
 const ToggleButton = require("../ToggleButton/ToggleButton").default;
 
 const toolbar = [
-  { icon: "view-refresh", id: "windowService.refresh", label: "Refresh" },
-  { icon: "format-justify-left", id: "tabService.toggleGrid", label: "Grid" },
+  { icon: "view-refresh", id: "refresh", label: "Refresh" },
+  { icon: "format-justify-left", id: "toggleGrid", label: "Grid" },
   "history",
-  { icon: "go-previous", id: "panelService.back", label: "Back" },
-  { icon: "go-next", id: "panelService.forward", label: "Forward" },
+  { icon: "go-previous", id: "back", label: "Back" },
+  { icon: "go-next", id: "forward", label: "Forward" },
   "misc",
-  { icon: "go-jump", id: "panelService.ls", label: "Go to URI" },
-  { icon: "document-new", id: "directoryService.touch", label: "Create file" },
-  { icon: "utilities-terminal", id: "directoryService.terminal", label: "Terminal" },
-  { icon: "dialog-warning", id: "windowService.showHidSys", label: "Hidden files" },
+  { icon: "go-jump", id: "ls", label: "Go to URI" },
+  { icon: "document-new", id: "touch", label: "Create file" },
+  { icon: "utilities-terminal", id: "terminal", label: "Terminal" },
+  { icon: "dialog-warning", id: "showHidSys", label: "Hidden files" },
 ];
 
 const actions = [
-  { id: "cursorService.view", label: "View", shortcut: "F3" },
-  { id: "cursorService.edit", label: "Edit", shortcut: "F4" },
-  { id: "oppositeService.cp", label: "Copy", shortcut: "F5" },
-  { id: "oppositeService.mv", label: "Move", shortcut: "F6" },
-  { id: "directoryService.mkdir", label: "NewFolder", shortcut: "F7" },
-  { id: "selectService.rm", label: "Delete", shortcut: "F8" },
-  { id: "windowService.exit", label: "Exit", shortcut: "Alt+F4" },
+  { id: "view", label: "View", shortcut: "F3" },
+  { id: "edit", label: "Edit", shortcut: "F4" },
+  { id: "cp", label: "Copy", shortcut: "F5" },
+  { id: "mv", label: "Move", shortcut: "F6" },
+  { id: "mkdir", label: "NewFolder", shortcut: "F7" },
+  { id: "rm", label: "Delete", shortcut: "F8" },
+  { id: "exit", label: "Exit", shortcut: "Alt+F4" },
 ];
 
 exports.render = () => {
@@ -42,18 +41,18 @@ exports.render = () => {
           if (typeof item === "string") {
             return h(Separator, { key: item, orientation: Orientation.VERTICAL });
           }
-          if (item.id === "tabService.toggleGrid") {
+          if (item.id === "toggleGrid") {
             return (
               h(ToggleButton, {
                 can_focus: false,
                 has_frame: false,
                 key: item.id,
-                pressedCallback: actionService.get(item.id).handler,
-                tooltip_text: tabService.isGrid ? "Table" : "Grid",
+                pressedCallback: directoryService[item.id],
+                tooltip_text: directoryService.isGrid ? "Table" : "Grid",
               }, [
                 h(Image, {
                   icon_name:
-                    (tabService.isGrid
+                    (directoryService.isGrid
                       ? "format-justify-left"
                       : "format-justify-fill") + "-symbolic",
                   icon_size: IconSize.SMALL_TOOLBAR,
@@ -63,11 +62,11 @@ exports.render = () => {
           }
           return (
             h(ToggleButton, {
-              active: item.id === "windowService.showHidSys" && tabService.showHidSys,
+              active: item.id === "showHidSys" && directoryService.shouldShowHidSys,
               can_focus: false,
               has_frame: false,
               key: item.icon,
-              pressedCallback: item.id ? actionService.get(item.id).handler : null,
+              pressedCallback: item.id ? directoryService[item.id] : null,
               tooltip_text: item.label,
             }, [
               h(Image, {

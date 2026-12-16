@@ -3,12 +3,12 @@ const { Box, Button, IconSize, Image, Label } = imports.gi.Gtk;
 const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
-const { Place } = require("../../domain/Place/Place");
+const { Place } = require("../schema");
 const { GioIcon } = require("../Gio/GioIcon");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
 const { jobService } = require("../Job/JobService");
-const { panelService } = require("../Panel/PanelService");
+const { directoryService } = require("../Directory/DirectoryService");
 const ToggleButton = require("../ToggleButton/ToggleButton").default;
 const { placeService } = require("./PlaceService");
 
@@ -36,7 +36,7 @@ class PlacesEntry extends Component {
       destUri: nullthrows(this.props.place.rootUri),
       type: ev.action === DragAction.MOVE ? "mv" : "cp",
       uris: ev.uris,
-    }, panelService.refresh);
+    }, directoryService.refresh);
   }
 
   /**
@@ -53,11 +53,11 @@ class PlacesEntry extends Component {
   }
 
   handlePressed() {
-    panelService.openPlace(this.props.panelId, this.props.place);
+    directoryService.openPlace(this.props.panelId, this.props.place);
   }
 
   isActive() {
-    return panelService.getActivePlace(this.props.panelId) === this.props.place;
+    return directoryService.getActivePlace(this.props.panelId) === this.props.place;
   }
 
   render() {

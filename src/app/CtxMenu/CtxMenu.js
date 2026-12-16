@@ -5,8 +5,8 @@ const { Component } = require("inferno");
 const { h } = require("../Gjs/GtkInferno");
 const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
+const { directoryService } = require("../Directory/DirectoryService");
 const { refService } = require("../Ref/RefService");
-const { selectService } = require("../Select/SelectService");
 const CtxMenuAction = require("./CtxMenuAction").default;
 const CtxMenuHandler = require("./CtxMenuHandler").default;
 
@@ -21,12 +21,12 @@ class CtxMenu extends Component {
 
   render() {
     const iconSize = 16;
-    const uris = selectService.getUris();
+    const uris = directoryService.getUris();
 
     return (
       h("stub-box", [
         h(Menu, { ref: refService.set("ctxMenu") }, [
-          ...selectService.handlers.map(handler => {
+          ...directoryService.handlers.map(handler => {
             return h(CtxMenuHandler, { handler, iconSize, uris });
           }),
 
@@ -35,21 +35,21 @@ class CtxMenu extends Component {
           h(CtxMenuAction, {
             icon: "edit-cut",
             iconSize,
-            id: "selectService.cut",
+            id: "cut",
             label: "Cut",
           }),
 
           h(CtxMenuAction, {
             icon: "edit-copy",
             iconSize,
-            id: "selectService.copy",
+            id: "copy",
             label: "Copy",
           }),
 
           h(CtxMenuAction, {
             icon: "edit-paste",
             iconSize,
-            id: "directoryService.paste",
+            id: "paste",
             label: "Paste",
           }),
         ]),

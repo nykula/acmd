@@ -8,11 +8,11 @@ const MenuBarAction = require("./MenuBarAction").default;
 const menus = [
   {
     children: [
-      { id: "panelService.createTab", label: "New tab" },
-      { id: "directoryService.touch", label: "Create file" },
-      { id: "directoryService.terminal", label: "Open terminal" },
-      { id: "panelService.removeTab", label: "Close tab" },
-      { id: "windowService.exit", label: "Exit" },
+      { id: "createTab", label: "New tab" },
+      { id: "touch", label: "Create file" },
+      { id: "terminal", label: "Open terminal" },
+      { id: "removeTab", label: "Close tab" },
+      { id: "exit", label: "Exit" },
     ],
 
     label: "File",
@@ -20,15 +20,15 @@ const menus = [
 
   {
     children: [
-      { id: "selectService.cut", label: "Cut" },
-      { id: "selectService.copy", label: "Copy" },
-      { id: "directoryService.paste", label: "Paste" },
-      { id: "selectService.selectAll", label: "Select all" },
-      { id: "selectService.deselectAll", label: "Deselect all" },
-      { id: "selectService.invert", label: "Invert selection" },
-      { id: "selectService.selectGlob", label: "Select glob" },
-      { id: "selectService.deselectGlob", label: "Deselect glob" },
-      { id: "selectService.selectDiff", label: "Compare directories" },
+      { id: "cut", label: "Cut" },
+      { id: "copy", label: "Copy" },
+      { id: "paste", label: "Paste" },
+      { id: "selectAll", label: "Select all" },
+      { id: "deselectAll", label: "Deselect all" },
+      { id: "invert", label: "Invert selection" },
+      { id: "selectGlob", label: "Select glob" },
+      { id: "deselectGlob", label: "Deselect glob" },
+      { id: "selectDiff", label: "Compare directories" },
     ],
 
     label: "Edit",
@@ -36,8 +36,8 @@ const menus = [
 
   {
     children: [
-      { id: "windowService.refresh", label: "Refresh" },
-      { id: "windowService.showHidSys", label: "Hidden files" },
+      { id: "refresh", label: "Refresh" },
+      { id: "showHidSys", label: "Hidden files" },
     ],
 
     label: "View",
@@ -45,19 +45,19 @@ const menus = [
 
   {
     children: [
-      { id: "panelService.levelUp", label: "Open parent" },
-      { id: "panelService.back", label: "Back" },
-      { id: "panelService.forward", label: "Forward" },
-      { id: "panelService.ls", label: "Open location..." },
-      { id: "panelService.equal", label: "Destination = source" },
-      { id: "panelService.swap", label: "Swap" },
+      { id: "levelUp", label: "Open parent" },
+      { id: "back", label: "Back" },
+      { id: "forward", label: "Forward" },
+      { id: "ls", label: "Open location..." },
+      { id: "equal", label: "Destination = source" },
+      { id: "swap", label: "Swap" },
     ],
 
     label: "Go",
   },
 
   {
-    children: [{ id: "windowService.issue", label: "Report issue" }],
+    children: [{ id: "issue", label: "Report issue" }],
     label: "Help",
   },
 ];

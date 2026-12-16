@@ -4,7 +4,7 @@ const { observer } = require("inferno-mobx");
 const nullthrows = require("nullthrows").default;
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { panelService } = require("../Panel/PanelService");
+const { directoryService } = require("../Directory/DirectoryService");
 const { placeService } = require("./PlaceService");
 
 /**
@@ -23,7 +23,7 @@ class PlaceMenu extends Component {
   }
 
   isActive() {
-    return panelService.getActivePlace(this.props.panelId) === placeService.selected;
+    return directoryService.getActivePlace(this.props.panelId) === placeService.selected;
   }
 
   /**
@@ -43,7 +43,7 @@ class PlaceMenu extends Component {
 
     item.connect("activate", () => {
       const { uuid } = nullthrows(placeService.selected);
-      placeService.mountUuid(nullthrows(uuid), panelService.refresh);
+      placeService.mountUuid(nullthrows(uuid), directoryService.refresh);
     });
   }
 
@@ -56,7 +56,7 @@ class PlaceMenu extends Component {
     }
 
     item.connect("activate", () => {
-      panelService.openPlace(this.props.panelId, nullthrows(placeService.selected));
+      directoryService.openPlace(this.props.panelId, nullthrows(placeService.selected));
     });
   }
 
@@ -70,7 +70,7 @@ class PlaceMenu extends Component {
 
     item.connect("activate", () => {
       const { rootUri } = nullthrows(placeService.selected);
-      placeService.unmount(nullthrows(rootUri), panelService.refresh);
+      placeService.unmount(nullthrows(rootUri), directoryService.refresh);
     });
   }
 

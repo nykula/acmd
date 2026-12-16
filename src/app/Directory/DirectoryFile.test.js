@@ -1,9 +1,9 @@
 const { FileType } = imports.gi.Gio;
-const { File } = require("../../domain/File/File");
 const { h } = require("../Gjs/GtkInferno");
 const { ListTable } = require("../List/ListTable");
 const DirectoryFile = require("./DirectoryFile").default;
 const { expect } = require("../Test/Test");
+const { File } = require("../schema");
 
 describe("DirectoryFile", () => {
   it("maps files to table rows", () => {
