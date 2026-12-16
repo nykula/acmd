@@ -1,13 +1,84 @@
-const { Box, IconSize, Image, Orientation, Separator } = imports.gi.Gtk;
-const { h } = require("./Gjs/GtkInferno");
-const ActionBarItem = require("../Action/ActionBarItem").default;
-const { directoryService } = require("./Directory/DirectoryService");
-const Jobs = require("./Job/Jobs").default;
-const ToolbarJobs = require("./Job/ToolbarJobs").default;
-const Panel = require("./Panel/Panel").default;
-const Places = require("./Place/Places").default;
-const Prompt = require("./Prompt/Prompt").default;
-const ToggleButton = require("../ToggleButton/ToggleButton").default;
+const { DragAction } = imports.gi.Gdk;
+const {
+  Box,
+  Button,
+  Entry,
+  IconSize,
+  Image,
+  Label,
+  Menu,
+  MenuBar,
+  MenuItem,
+  Orientation,
+  Popover,
+  ProgressBar,
+  Separator,
+  SeparatorMenuItem,
+} = imports.gi.Gtk;
+const { EllipsizeMode } = imports.gi.Pango;
+const { Component } = require("inferno");
+const { observer } = require("inferno-mobx");
+
+const { autoBind } = require("../lib/autoBind");
+const { Drag } = require("../lib/Drag");
+const { h } = require("../lib/GtkInferno");
+const { ToggleButton } = require("../lib/ToggleButton");
+const { directoryService } = require("./directoryService");
+const { formatSize } = require("./formatSize");
+const { gioService, GioUri } = require("./gioService");
+const { jobService } = require("./jobService");
+const { Panel } = require("./Panel");
+const { refService } = require("./refService");
+const { FileHandler } = require("./schema");
+
+const menus = [
+  {
+    children: [
+      { id: "createTab", label: "New tab" },
+      { id: "touch", label: "Create file" },
+      { id: "terminal", label: "Open terminal" },
+      { id: "removeTab", label: "Close tab" },
+      { id: "exit", label: "Exit" },
+    ],
+    label: "File",
+  },
+  {
+    children: [
+      { id: "cut", label: "Cut" },
+      { id: "copy", label: "Copy" },
+      { id: "paste", label: "Paste" },
+      { id: "selectAll", label: "Select all" },
+      { id: "deselectAll", label: "Deselect all" },
+      { id: "invert", label: "Invert selection" },
+      { id: "selectGlob", label: "Select glob" },
+      { id: "deselectGlob", label: "Deselect glob" },
+      { id: "selectDiff", label: "Compare directories" },
+    ],
+    label: "Edit",
+  },
+  {
+    children: [
+      { id: "refresh", label: "Refresh" },
+      { id: "showHidSys", label: "Hidden files" },
+    ],
+    label: "View",
+  },
+  {
+    children: [
+      { id: "levelUp", label: "Open parent" },
+      { id: "back", label: "Back" },
+      { id: "forward", label: "Forward" },
+      { id: "ls", label: "Open location..." },
+      { id: "equal", label: "Destination = source" },
+      { id: "swap", label: "Swap" },
+    ],
+    label: "Go",
+  },
+  {
+    children: [{ id: "issue", label: "Report issue" }],
+    label: "Help",
+  },
+];
 
 const toolbar = [
   { icon: "view-refresh", id: "refresh", label: "Refresh" },
@@ -32,73 +103,520 @@ const actions = [
   { id: "exit", label: "Exit", shortcut: "Alt+F4" },
 ];
 
-exports.render = () => {
-  return (
-    h(Box, { orientation: Orientation.VERTICAL }, [
-      // FIXME: MenuBar.
+/**
+ * @typedef IProps
+ * @property {{ id: string, label: string, shortcut: string }} action
+ *
+ * @extends Component<IProps>
+ */
+class ActionBarItemInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, ActionBarItemInner.prototype, __filename);
+  }
+
+  /** @param {{ uris: string[] }} ev */
+  handleRmDrop(ev) {
+    jobService.run(
+      { destUri: "", type: "rm", uris: ev.uris },
+      directoryService.refresh,
+    );
+  }
+
+  handleRmPressed() {
+    directoryService.rm();
+  }
+
+  /** @param {Button | null} button */
+  ref(button) {
+    if (button) {
+      button.connect("clicked", directoryService[this.props.action.id]);
+    }
+  }
+
+  /** @param {Button | null} node */
+  refRm(node) {
+    if (node) {
+      new Drag(node, { action: DragAction.MOVE }).onDrop(this.handleRmDrop);
+      node.connect("clicked", this.handleRmPressed);
+    }
+  }
+
+  render() {
+    const { id, label, shortcut } = this.props.action;
+
+    return h(Button, {
+      can_focus: false,
+      has_frame: false,
+      hexpand: true,
+      label: shortcut + " " + label,
+      ref: id == "rm" ? this.refRm : this.ref,
+    });
+  }
+}
+const ActionBarItem = observer(ActionBarItemInner);
+exports.ActionBarItem = ActionBarItem;
+
+/**
+ * @typedef IProps
+ * @property {string} icon
+ * @property {number} iconSize
+ * @property {string} id
+ * @property {string} label
+ *
+ * @extends Component<IProps>
+ */
+class CtxMenuActionInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, CtxMenuActionInner.prototype, __filename);
+  }
+
+  /** @param {MenuItem} menuItem */
+  ref(menuItem) {
+    if (menuItem) {
+      menuItem.connect("activate", directoryService[this.props.id]);
+    }
+  }
+
+  render() {
+    return h(MenuItem, { ref: this.ref }, [
       h(Box, [
-        ...toolbar.map(item => {
-          if (typeof item === "string") {
-            return h(Separator, { key: item, orientation: Orientation.VERTICAL });
-          }
-          if (item.id === "toggleGrid") {
-            return (
-              h(ToggleButton, {
-                can_focus: false,
-                has_frame: false,
-                key: item.id,
-                pressedCallback: directoryService[item.id],
-                tooltip_text: directoryService.isGrid ? "Table" : "Grid",
-              }, [
-                h(Image, {
-                  icon_name:
-                    (directoryService.isGrid
-                      ? "format-justify-left"
-                      : "format-justify-fill") + "-symbolic",
-                  icon_size: IconSize.SMALL_TOOLBAR,
-                }),
-              ])
-            );
-          }
-          return (
-            h(ToggleButton, {
-              active: item.id === "showHidSys" && directoryService.shouldShowHidSys,
+        h(Image, {
+          icon_name: this.props.icon + "-symbolic",
+          pixel_size: this.props.iconSize,
+        }),
+        h(Label, { label: this.props.label }),
+      ]),
+    ]);
+  }
+}
+const CtxMenuAction = observer(CtxMenuActionInner);
+
+/**
+ * @typedef IProps
+ * @property {FileHandler} handler
+ * @property {number} iconSize
+ * @property {string[]} uris
+ *
+ * @extends Component<IProps>
+ */
+class CtxMenuHandlerInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, CtxMenuHandlerInner.prototype, __filename);
+  }
+
+  handleActivate() {
+    gioService.launch(this.props.handler, this.props.uris);
+  }
+
+  /** @param {MenuItem | null} menuItem */
+  ref(menuItem) {
+    if (menuItem) {
+      menuItem.connect("activate", this.handleActivate);
+    }
+  }
+
+  render() {
+    const { displayName, icon } = this.props.handler;
+
+    return h(MenuItem, { ref: this.ref }, [
+      h(Box, [
+        h(Image, {
+          icon_name: icon || "utilities-terminal",
+          pixel_size: this.props.iconSize,
+        }),
+        h(Label, { label: displayName }),
+      ]),
+    ]);
+  }
+}
+const CtxMenuHandler = observer(CtxMenuHandlerInner);
+exports.CtxMenuHandler = CtxMenuHandler;
+
+// FIXME: No Menu in GTK4.
+class CtxMenuInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, CtxMenuInner.prototype, __filename);
+  }
+
+  render() {
+    const iconSize = 16;
+    const uris = directoryService.getUris();
+
+    return h("stub-box", [
+      h(Menu, { ref: refService.set("ctxMenu") }, [
+        ...directoryService.handlers.map((handler) => {
+          return h(CtxMenuHandler, { handler, iconSize, uris });
+        }),
+        h(SeparatorMenuItem),
+        h(CtxMenuAction, {
+          icon: "edit-cut",
+          iconSize,
+          id: "cut",
+          label: "Cut",
+        }),
+        h(CtxMenuAction, {
+          icon: "edit-copy",
+          iconSize,
+          id: "copy",
+          label: "Copy",
+        }),
+        h(CtxMenuAction, {
+          icon: "edit-paste",
+          iconSize,
+          id: "paste",
+          label: "Paste",
+        }),
+      ]),
+    ]);
+  }
+}
+const CtxMenu = observer(CtxMenuInner);
+exports.CtxMenu = CtxMenu;
+
+/**
+ * @typedef IProps
+ * @property {number} pid
+ *
+ * @extends Component<IProps>
+ */
+class JobInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, JobInner.prototype, __filename);
+  }
+
+  cancel() {
+    jobService.cancel(this.props.pid);
+  }
+
+  render() {
+    const job = jobService.jobs[this.props.pid];
+    const type = jobService.types[this.props.pid];
+
+    return h(Box, { orientation: Orientation.VERTICAL }, [
+      h(Label, { label: `Type: ${type}` }),
+      h(Label, { label: `Src: ${job.uri}` }),
+      h(Label, { label: `Dest: ${job.dest}` }),
+
+      h(ProgressBar, {
+        fraction: job.totalDoneCount / job.totalCount || 0,
+        margin_top: Job.spacing,
+        show_text: true,
+        text: `${job.totalDoneCount} / ${job.totalCount}`,
+      }),
+
+      h(ProgressBar, {
+        fraction: job.totalDoneSize / job.totalSize || 0,
+        margin_bottom: Job.spacing,
+        show_text: true,
+        text: `${formatSize(job.totalDoneSize)} / ${formatSize(job.totalSize)}`,
+      }),
+
+      h(Button, {
+        label: "Cancel",
+        ref: this.useCancelButton,
+      }),
+    ]);
+  }
+
+  /** @param {Button} cancelButton */
+  useCancelButton(cancelButton) {
+    if (cancelButton) {
+      cancelButton.connect("clicked", this.cancel);
+    }
+  }
+}
+JobInner.spacing = 10;
+const Job = observer(JobInner);
+
+class JobsInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, JobsInner.prototype, __filename);
+  }
+
+  render() {
+    const inner = [
+      h(Label, {
+        key: "tip",
+        label: "Cp/mv/rm progress displays here",
+      }),
+    ];
+
+    const { statefulPids } = jobService;
+
+    if (statefulPids.length) {
+      inner.splice(0);
+
+      for (const pid of statefulPids) {
+        inner.push(h(Job, { key: pid, pid }));
+
+        if (pid !== statefulPids[statefulPids.length - 1]) {
+          inner.push(h(Separator, { key: `${pid}+` }));
+        }
+      }
+    }
+
+    return h("stub-box", [
+      h(Popover, { ref: this.usePopover }, [
+        h(
+          Box,
+          {
+            margin: Job.spacing,
+            orientation: Orientation.VERTICAL,
+            spacing: Job.spacing,
+          },
+          inner,
+        ),
+      ]),
+    ]);
+  }
+
+  /** @param {Popover} popover */
+  usePopover(popover) {
+    refService.set("jobs")(popover);
+  }
+}
+const Jobs = observer(JobsInner);
+
+/**
+ * @typedef IProps
+ * @property {{ id: string, label: string }} action
+ *
+ * @extends Component<IProps>
+ */
+class MenuBarActionInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, MenuBarActionInner.prototype, __filename);
+  }
+
+  /** @param {MenuItem | null} menuItem */
+  ref(menuItem) {
+    if (menuItem) {
+      menuItem.connect("activate", directoryService[this.props.action.id]);
+    }
+  }
+
+  render() {
+    return h(MenuItem, {
+      label: this.props.action.label,
+      ref: this.ref,
+    });
+  }
+}
+const MenuBarAction = observer(MenuBarActionInner);
+
+// FIXME: No MenuBar in GTK4.
+class MenuBarCustom extends Component {
+  render() {
+    return h(
+      MenuBar,
+      menus.map((menu) =>
+        h(
+          "menu-item-with-submenu",
+          { key: menu.label, label: menu.label },
+          menu.children.map((action) => h(MenuBarAction, { action })),
+        ),
+      ),
+    );
+  }
+}
+exports.MenuBarCustom = MenuBarCustom;
+
+class PromptInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, PromptInner.prototype, __filename);
+  }
+
+  /** @param {{ text: string | null }} entry */
+  handleActivate(entry) {
+    if (entry.text) {
+      directoryService.exec(entry.text);
+    }
+  }
+
+  /** @param {Entry | null} entry */
+  ref(entry) {
+    if (entry) {
+      entry.connect("activate", this.handleActivate);
+    }
+  }
+
+  render() {
+    const { location } = directoryService.getActiveTab();
+    const label = GioUri.unescape(location) + "$";
+
+    return h(Box, { expand: false }, [
+      h(Box, { border_width: 4 }),
+      h(Label, {
+        ellipsize: EllipsizeMode.MIDDLE,
+        label,
+      }),
+      h(Box, { border_width: 4 }),
+      h(Entry, { hexpand: true, ref: this.ref }),
+    ]);
+  }
+}
+const Prompt = observer(PromptInner);
+exports.Prompt = Prompt;
+
+class ToolbarJobsInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, ToolbarJobsInner.prototype, __filename);
+  }
+
+  render() {
+    let jobCount = 0;
+    let totalCount = 0;
+    let totalDoneCount = 0;
+    let totalSize = 0;
+    let totalDoneSize = 0;
+
+    for (const pid of jobService.statefulPids) {
+      const job = jobService.jobs[pid];
+
+      totalCount += job.totalCount;
+      totalDoneCount += job.totalDoneCount;
+      totalSize += job.totalSize;
+      totalDoneSize += job.totalDoneSize;
+
+      jobCount++;
+    }
+
+    const label =
+      jobCount > 0
+        ? Math.round((totalDoneSize / totalSize) * 100 || 0) + "%"
+        : "Ready";
+
+    const progress = [
+      `${totalDoneCount} / ${totalCount}`,
+      `${formatSize(totalDoneSize)} / ${formatSize(totalSize)}`,
+    ].join("\n");
+
+    const tooltip = jobCount > 0 ? progress : "Cp/mv/rm progress displays here";
+
+    return h(Button, {
+      has_frame: false,
+      label,
+      ref: this.useButton,
+      tooltip_text: tooltip,
+    });
+  }
+
+  /** @param {Button | null} button */
+  useButton(button) {
+    if (button) {
+      refService.set("toolbarJobs")(button);
+      button.connect("clicked", directoryService.jobs);
+    }
+  }
+}
+const ToolbarJobs = observer(ToolbarJobsInner);
+
+class ToolbarInner extends Component {
+  /** @param {IProps} props */
+  constructor(props) {
+    super(props);
+    autoBind(this, ToolbarInner.prototype, __filename);
+  }
+
+  render() {
+    return h(Box, [
+      ...toolbar.map((item) => {
+        if (typeof item === "string") {
+          return h(Separator, { key: item, orientation: Orientation.VERTICAL });
+        }
+        if (item.id === "toggleGrid") {
+          return h(
+            ToggleButton,
+            {
               can_focus: false,
               has_frame: false,
-              key: item.icon,
-              pressedCallback: item.id ? directoryService[item.id] : null,
-              tooltip_text: item.label,
-            }, [
+              key: item.id,
+              pressedCallback: directoryService[item.id],
+              tooltip_text: directoryService.isGrid ? "Table" : "Grid",
+            },
+            [
               h(Image, {
-                icon_name: item.icon + "-symbolic",
+                icon_name:
+                  (directoryService.isGrid
+                    ? "format-justify-left"
+                    : "format-justify-fill") + "-symbolic",
                 icon_size: IconSize.SMALL_TOOLBAR,
               }),
-            ])
+            ],
           );
-        }),
-        h(Box, { hexpand: true, key: "jobs-" }),
-        h(ToolbarJobs, { key: "jobs" }),
-      ]),
-      h(Separator),
-      h(Box, { homogeneous: true, orientation: Orientation.HORIZONTAL }, [
-        h(Places, { panelId: 0 }),
-        h(Places, { panelId: 1 }),
-      ]),
-      h(Separator),
-      h(Box, { homogeneous: true, orientation: Orientation.HORIZONTAL, spacing: 1 }, [0, 1].map(panelId => h(Panel, {
-        id: panelId,
-        key: panelId,
-      }))),
-      h(Prompt),
-      h(Box, { expand: false }, actions.reduce((prev, action, i) => prev.concat([
-        h(ActionBarItem, {
-          action,
-          key: action.id,
-        }),
-        i !== actions.length - 1 && h(Separator, { key: action.id + "+", orientation: Orientation.VERTICAL }),
-      ]), /** @type {any[]} */ ([]))),
-      // FIXME: CtxMenu.
-      h(Jobs),
-    ])
-  );
+        }
+        return h(
+          ToggleButton,
+          {
+            active:
+              item.id === "showHidSys" && directoryService.shouldShowHidSys,
+            can_focus: false,
+            has_frame: false,
+            key: item.icon,
+            pressedCallback: item.id ? directoryService[item.id] : null,
+            tooltip_text: item.label,
+          },
+          [
+            h(Image, {
+              icon_name: item.icon + "-symbolic",
+              icon_size: IconSize.SMALL_TOOLBAR,
+            }),
+          ],
+        );
+      }),
+      h(Box, { hexpand: true, key: "jobs-" }),
+      h(ToolbarJobs, { key: "jobs" }),
+    ]);
+  }
+}
+const Toolbar = observer(ToolbarInner);
+
+exports.render = () => {
+  return h(Box, { orientation: Orientation.VERTICAL }, [
+    // FIXME: MenuBar.
+    h(Toolbar),
+    h(Separator),
+    h(
+      Box,
+      { homogeneous: true, orientation: Orientation.HORIZONTAL, spacing: 1 },
+      [0, 1].map((panelId) => h(Panel, { id: panelId, key: panelId })),
+    ),
+    h(Prompt),
+    h(
+      Box,
+      { expand: false },
+      actions.reduce(
+        (prev, action, i) =>
+          prev.concat([
+            h(ActionBarItem, { action, key: action.id }),
+            i !== actions.length - 1 &&
+              h(Separator, {
+                key: action.id + "+",
+                orientation: Orientation.VERTICAL,
+              }),
+          ]),
+        /** @type {any[]} */ ([]),
+      ),
+    ),
+    // FIXME: CtxMenu.
+    h(Jobs),
+  ]);
 };

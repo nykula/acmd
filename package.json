@@ -7,6 +7,13 @@
   "author": "Denys Nykula <nykula@ukr.net>",
   "license": "0BSD",
   "devDependencies": {
+    "@eslint/compat": "^2.1.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-perfectionist": "^5.14.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "ts-for-gjs": "git+https://github.com/sammydre/ts-for-gjs.git#783ae88c303b5c15bca7b394faad22e93cc86b57",
     "typescript": "^3.6.3"
   },
@@ -30,6 +37,8 @@
   "scripts": {
     "start": "NODE_ENV=development gjs bin/start.js",
     "test": "NODE_ENV=production gjs bin/test.js",
+    "format": "prettier --write . && eslint --fix .",
+    "lint": "prettier --check . && eslint .",
     "coverage": "bash bin/coverage.sh",
     "repl": "gjs bin/repl.js",
     "postinstall": "mkdir -p \"$npm_config_prefix\"/share/applications/ && cp bin/acme-commander.desktop \"$npm_config_prefix\"/share/applications/",
