@@ -11,6 +11,7 @@ const {
   Image,
   Label,
   Menu,
+  MenuButton,
   MenuItem,
   Orientation,
   PolicyType,
@@ -878,10 +879,7 @@ class PanelInner extends Component {
   /** @param {Popover | null} popover */
   refPlacePopover(popover) {
     if (popover) {
-      // FIXME: No set_relative_to in GTK4 Popover.
-      // popover.set_relative_to(placeService.toggles[this.props.id]);
       placeService.popovers[this.props.id] = popover;
-
       popover.connect("show", () => {
         const place = directoryService.getActivePlace(this.props.id);
         const index = placeService.places.indexOf(place);
@@ -896,7 +894,6 @@ class PanelInner extends Component {
   refPlaceToggle(button) {
     if (button) {
       placeService.toggles[this.props.id] = button;
-      button.connect("clicked", this.showPlace);
       new Drag(button).onEnter(this.showPlace);
 
       MouseEvent.connectMenu(button, () => {
@@ -950,9 +947,10 @@ class PanelInner extends Component {
       h(Box, { expand: false, key: "PLACE" }, [
         h(Box, [
           h(
-            Button,
+            MenuButton,
             {
               can_focus: false,
+              popover: placeService.popovers[this.props.id],
               ref: this.refPlaceToggle,
             },
             [

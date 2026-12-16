@@ -48,8 +48,8 @@ function GtkDom() {
 
 function removeAllChildren() {
   const node = this;
-  const children = getChildren();
-  for (let i = children.length; --i;) {
+  const children = getChildren.call(this);
+  for (let i = children.length - 1; i >= 0; i--) {
     node.remove(children[i]);
   }
 }

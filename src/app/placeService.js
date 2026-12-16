@@ -16,6 +16,7 @@ const { Button, Menu, Popover } = imports.gi.Gtk;
 const { map, parallel } = require("async");
 const { noop } = require("lodash");
 const { action, computed, decorate, observable, runInAction } = require("mobx");
+const nullthrows = require("nullthrows").default;
 const Uri = require("url-parse");
 
 const { autoBind } = require("../lib/autoBind");
@@ -236,9 +237,7 @@ class PlaceService {
    * @param {number} panelId
    */
   list(panelId) {
-    const popover = /** @type {Popover} */ (this.popovers[panelId]);
-
-    popover.popup();
+    nullthrows(this.toggles[panelId]).popup();
   }
 
   /**

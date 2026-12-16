@@ -8,6 +8,7 @@ const {
   Label,
   Menu,
   MenuBar,
+  MenuButton,
   MenuItem,
   Orientation,
   Popover,
@@ -346,29 +347,9 @@ class JobsInner extends Component {
   }
 
   render() {
-    const inner = [
-      h(Label, {
-        key: "tip",
-        label: "Cp/mv/rm progress displays here",
-      }),
-    ];
-
     const { statefulPids } = jobService;
-
-    if (statefulPids.length) {
-      inner.splice(0);
-
-      for (const pid of statefulPids) {
-        inner.push(h(Job, { key: pid, pid }));
-
-        if (pid !== statefulPids[statefulPids.length - 1]) {
-          inner.push(h(Separator, { key: `${pid}+` }));
-        }
-      }
-    }
-
     return h("stub-box", [
-      h(Popover, { ref: this.usePopover }, [
+      h(Popover, { ref: refService.set("jobs") }, [
         h(
           Box,
           {
@@ -376,15 +357,22 @@ class JobsInner extends Component {
             orientation: Orientation.VERTICAL,
             spacing: Job.spacing,
           },
-          inner,
+          statefulPids.length
+            ? statefulPids.flatMap((pid) => [
+                h(Job, { key: pid, pid }),
+                ...(pid === statefulPids[statefulPids.length - 1]
+                  ? []
+                  : h(Separator, { key: `${pid}+` })),
+              ])
+            : [
+                h(Label, {
+                  key: "tip",
+                  label: "Cp/mv/rm progress displays here",
+                }),
+              ],
         ),
       ]),
     ]);
-  }
-
-  /** @param {Popover} popover */
-  usePopover(popover) {
-    refService.set("jobs")(popover);
   }
 }
 const Jobs = observer(JobsInner);
@@ -499,11 +487,6 @@ class ToolbarJobsInner extends Component {
       jobCount++;
     }
 
-    const label =
-      jobCount > 0
-        ? Math.round((totalDoneSize / totalSize) * 100 || 0) + "%"
-        : "Ready";
-
     const progress = [
       `${totalDoneCount} / ${totalCount}`,
       `${formatSize(totalDoneSize)} / ${formatSize(totalSize)}`,
@@ -511,20 +494,22 @@ class ToolbarJobsInner extends Component {
 
     const tooltip = jobCount > 0 ? progress : "Cp/mv/rm progress displays here";
 
-    return h(Button, {
-      has_frame: false,
-      label,
-      ref: this.useButton,
-      tooltip_text: tooltip,
-    });
-  }
-
-  /** @param {Button | null} button */
-  useButton(button) {
-    if (button) {
-      refService.set("toolbarJobs")(button);
-      button.connect("clicked", directoryService.jobs);
-    }
+    return h(
+      MenuButton,
+      {
+        can_focus: false,
+        has_frame: false,
+        popover: refService.get("jobs"),
+        ref: refService.set("toolbarJobs"),
+        tooltip_text: tooltip,
+      },
+      h(Label, {
+        label:
+          jobCount > 0
+            ? Math.round((totalDoneSize / totalSize) * 100 || 0) + "%"
+            : "Ready",
+      }),
+    );
   }
 }
 const ToolbarJobs = observer(ToolbarJobsInner);

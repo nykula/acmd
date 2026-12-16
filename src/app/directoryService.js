@@ -2,7 +2,7 @@ const { Event, Gravity, Rectangle } = imports.gi.Gdk;
 const { AppInfo, File, FileType } = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Gtk = imports.gi.Gtk;
-const { Button, Popover, Window } = Gtk;
+const { Button, MenuButton, Window } = Gtk;
 const { noop, orderBy } = require("lodash");
 const {
   action,
@@ -490,15 +490,7 @@ class DirectoryService {
 
   /** Shows progress of active workers. */
   jobs() {
-    /** @type {Popover} */
-    const jobs = refService.get("jobs");
-
-    /** @type {Button} */
-    const toolbarJobs = refService.get("toolbarJobs");
-
-    // FIXME: No set_relative_to in GTK4.
-    // jobs.set_relative_to(toolbarJobs);
-    jobs.show();
+    /** @type {MenuButton} */ (refService.get("toolbarJobs")).popup();
   }
 
   /**
@@ -799,7 +791,10 @@ class DirectoryService {
    * @param {{ message: string }=} error
    */
   refresh(error) {
-    if (error) {
+    if (error && "message" in error) {
+      // The "message" check is needed because this method be called by
+      // button signal, passing button as first argument, which should
+      // work like passing nothing.
       dialogService.alert(error.message);
       return;
     }
