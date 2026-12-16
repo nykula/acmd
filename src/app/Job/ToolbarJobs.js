@@ -3,7 +3,7 @@ const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
 const { autoBind } = require("../Gjs/autoBind");
 const { h } = require("../Gjs/GtkInferno");
-const { jobService } = require("../Job/JobService");
+const { jobService } = require("./JobService");
 const { refService } = require("../Ref/RefService");
 const formatSize = require("../Size/formatSize").default;
 
