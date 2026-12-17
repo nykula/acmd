@@ -107,6 +107,14 @@ function select(state, ev) {
   }
 
   if (which === Gdk.KEY_Page_Down) {
+    console.log("HERE2");
+    console.log("cursor " + cursor);
+    console.log("limit " + limit);
+    console.log("indices.length " + indices.length);
+    console.log(
+      "next cursor " +
+        Math.min(cursor + Math.floor(limit) - 1, indices.length - 1),
+    );
     return assign({}, state, {
       cursor: Math.min(cursor + Math.floor(limit) - 1, indices.length - 1),
       top: Math.min(

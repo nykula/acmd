@@ -1,14 +1,48 @@
+const { ListStore } = imports.gi.Gio;
+const GObject = imports.gi.GObject;
 const Gtk = imports.gi.Gtk;
 const { noop } = require("lodash");
+const { autorun, decorate, observable } = require("mobx");
 
 const { autoBind } = require("./autoBind");
 const { MenuItemWithSubmenu } = require("./MenuItemWithSubmenu");
 const { setTimeout } = require("./setTimeout");
 const { Stub } = require("./Stub");
 
+class FileObservableInner extends GObject.Object {
+  constructor() {
+    super();
+    this.ext = "";
+    this.filename = "";
+    this.icon = "";
+    this.isSelected = false;
+    this.mode = "";
+    this.mtime = "";
+    this.pixbuf = "";
+    this.size = "";
+  }
+}
+decorate(FileObservableInner, {
+  ext: observable,
+  filename: observable,
+  icon: observable,
+  isSelected: observable,
+  mode: observable,
+  mtime: observable,
+  pixbuf: observable,
+  size: observable,
+});
+const FileObservable = GObject.registerClass(
+  { GTypeName: "FileObservable" },
+  FileObservableInner,
+);
+exports.FileObservable = FileObservable;
+
 function add(child) {
   if (this.append) {
     this.append(child);
+  } else if (this.append_column) {
+    this.append_column(child);
   } else if (this.set_child) {
     this.set_child(child);
   } else {
@@ -19,6 +53,13 @@ function add(child) {
 
 function getChildren() {
   const children = [];
+  if (this.get_n_items) {
+    const n = this.get_n_items();
+    for (let i = 0; i < n; i++) {
+      children.push(this.get_item(i));
+    }
+    return children;
+  }
   let child = this.get_first_child();
   while (child) {
     children.push(child);
@@ -46,11 +87,25 @@ function GtkDom() {
   this.window = window;
 }
 
+function remove(child) {
+  if (this.remove_column) {
+    this.remove_column(child);
+  } else if (this.insert) {
+    this.remove(this.find(child)[1]);
+  } else {
+    this.remove(child);
+  }
+}
+
 function removeAllChildren() {
   const node = this;
-  const children = getChildren.call(this);
+  if (node.remove_all) {
+    node.remove_all();
+    return;
+  }
+  const children = getChildren.call(node);
   for (let i = children.length - 1; i >= 0; i--) {
-    node.remove(children[i]);
+    remove.call(node, children[i]);
   }
 }
 
@@ -88,8 +143,6 @@ GtkDom.prototype.domify = function (node) {
         const signal = x.slice(3);
         child.connect(signal, child[x]);
       });
-
-    child.show();
   };
 
   /**
@@ -97,7 +150,7 @@ GtkDom.prototype.domify = function (node) {
    */
   node.removeChild = function (child) {
     child.parentNode = null;
-    this.remove(child);
+    remove.call(this, child);
     return child;
   };
 
@@ -113,17 +166,19 @@ GtkDom.prototype.domify = function (node) {
    */
   node.insertBefore = function (newChild, existingChild) {
     if (newChild.parent) {
-      newChild.parent.remove(newChild);
+      remove.call(newChild.parent, newChild);
     }
 
     newChild.parentNode = this;
 
-    if (existingChild) {
+    if (this.insert) {
+      this.insert(getChildren.call(this).indexOf(existingChild), newChild);
+    } else if (existingChild) {
       const children = getChildren.call(this);
       const position = children.indexOf(existingChild);
 
       for (const x of children) {
-        this.remove(x);
+        remove.call(this, x);
       }
 
       for (let i = 0; i < position; i++) {
@@ -147,12 +202,8 @@ GtkDom.prototype.domify = function (node) {
    * @param {any} oldChild
    */
   node.replaceChild = function (newChild, oldChild) {
-    if (!newChild.parent) {
-      newChild.show();
-    }
-
     this.insertBefore(newChild, oldChild);
-    return this.remove(oldChild);
+    return remove.call(this, oldChild);
   };
 
   /**
@@ -209,6 +260,10 @@ GtkDom.prototype.domify = function (node) {
  * @param {string} tagName
  */
 GtkDom.prototype.createElement = function (tagName) {
+  if (tagName === "file-observable") {
+    return this.domify(new FileObservable());
+  }
+
   if (tagName === "menu-item-with-submenu") {
     return new MenuItemWithSubmenu(this.domify(new Gtk.MenuItem()));
   }
@@ -233,14 +288,7 @@ GtkDom.prototype.createElement = function (tagName) {
   }
 
   if (tagName === "list-store") {
-    return new Stub(this.domify(new Gtk.ListStore()));
-  }
-
-  if (tagName === "tree-view") {
-    // TODO: Resolve setTimeout circular dependency.
-    const { ListTable } = require("./ListTable");
-
-    return new ListTable(this.domify(new Gtk.TreeView()));
+    return this.domify(new ListStore({ item_type: FileObservable }));
   }
 
   tagName = tagName.replace(/(?:^|-)(.)/g, (_, x) => x.toUpperCase());

@@ -14,7 +14,6 @@ const {
   Popover,
   ProgressBar,
   Separator,
-  SeparatorMenuItem,
 } = imports.gi.Gtk;
 const { EllipsizeMode } = imports.gi.Pango;
 const { Component } = require("inferno");
@@ -175,16 +174,16 @@ class CtxMenuActionInner extends Component {
     autoBind(this, CtxMenuActionInner.prototype, __filename);
   }
 
-  /** @param {MenuItem} menuItem */
+  /** @param {Button} menuItem */
   ref(menuItem) {
     if (menuItem) {
-      menuItem.connect("activate", directoryService[this.props.id]);
+      menuItem.connect("clicked", () => directoryService[this.props.id]());
     }
   }
 
   render() {
-    return h(MenuItem, { ref: this.ref }, [
-      h(Box, [
+    return h(Box, [
+      h(Button, { has_frame: false, hexpand: true, ref: this.ref }, [
         h(Image, {
           icon_name: this.props.icon + "-symbolic",
           pixel_size: this.props.iconSize,
@@ -215,18 +214,18 @@ class CtxMenuHandlerInner extends Component {
     gioService.launch(this.props.handler, this.props.uris);
   }
 
-  /** @param {MenuItem | null} menuItem */
+  /** @param {Button | null} menuItem */
   ref(menuItem) {
     if (menuItem) {
-      menuItem.connect("activate", this.handleActivate);
+      menuItem.connect("clicked", this.handleActivate);
     }
   }
 
   render() {
     const { displayName, icon } = this.props.handler;
 
-    return h(MenuItem, { ref: this.ref }, [
-      h(Box, [
+    return h(Box, [
+      h(Button, { has_frame: false, hexpand: true, ref: this.ref }, [
         h(Image, {
           icon_name: icon || "utilities-terminal",
           pixel_size: this.props.iconSize,
@@ -249,14 +248,14 @@ class CtxMenuInner extends Component {
 
   render() {
     const iconSize = 16;
-    const uris = directoryService.getUris();
+    const uris = directoryService.getSelectedUris();
 
-    return h("stub-box", [
-      h(Menu, { ref: refService.set("ctxMenu") }, [
+    return h(Box, [
+      h(Box, { orientation: Orientation.VERTICAL }, [
         ...directoryService.handlers.map((handler) => {
           return h(CtxMenuHandler, { handler, iconSize, uris });
         }),
-        h(SeparatorMenuItem),
+        h(Separator),
         h(CtxMenuAction, {
           icon: "edit-cut",
           iconSize,
@@ -349,7 +348,7 @@ class JobsInner extends Component {
   render() {
     const { statefulPids } = jobService;
     return h("stub-box", [
-      h(Popover, { ref: refService.set("jobs") }, [
+      h(Popover, { primary: true, ref: refService.set("jobs") }, [
         h(
           Box,
           {
@@ -357,19 +356,22 @@ class JobsInner extends Component {
             orientation: Orientation.VERTICAL,
             spacing: Job.spacing,
           },
-          statefulPids.length
-            ? statefulPids.flatMap((pid) => [
-                h(Job, { key: pid, pid }),
-                ...(pid === statefulPids[statefulPids.length - 1]
-                  ? []
-                  : h(Separator, { key: `${pid}+` })),
-              ])
-            : [
-                h(Label, {
-                  key: "tip",
-                  label: "Cp/mv/rm progress displays here",
-                }),
-              ],
+          h(CtxMenu),
+          [
+            statefulPids.length
+              ? statefulPids.flatMap((pid) => [
+                  h(Job, { key: pid, pid }),
+                  ...(pid === statefulPids[statefulPids.length - 1]
+                    ? []
+                    : h(Separator, { key: `${pid}+` })),
+                ])
+              : [
+                  h(Label, {
+                    key: "tip",
+                    label: "Cp/mv/rm progress displays here",
+                  }),
+                ],
+          ],
         ),
       ]),
     ]);
@@ -507,7 +509,7 @@ class ToolbarJobsInner extends Component {
         label:
           jobCount > 0
             ? Math.round((totalDoneSize / totalSize) * 100 || 0) + "%"
-            : "Ready",
+            : "File",
       }),
     );
   }

@@ -9,6 +9,7 @@ const {
   decorate,
   extendObservable,
   observable,
+  reaction,
   runInAction,
 } = require("mobx");
 const nullthrows = require("nullthrows").default;
@@ -86,6 +87,7 @@ class DirectoryService {
         cursor: 0,
         files: observable.array(sampleFiles, { deep: false }),
         location: "file:///",
+        search: "",
         selected: [],
         sortedBy: "ext",
       },
@@ -93,6 +95,7 @@ class DirectoryService {
         cursor: 0,
         files: observable.array(sampleFiles, { deep: false }),
         location: "file:///",
+        search: "",
         selected: [],
         sortedBy: "ext",
       },
@@ -104,6 +107,41 @@ class DirectoryService {
     this.window = undefined;
 
     autoBind(this, DirectoryService.prototype, __filename);
+
+    reaction(
+      () => [
+        this.getActiveTabId(),
+        this.getActiveTab().search,
+        this.getVisibleTabFiles(this.getActiveTabId()),
+      ],
+      ([tabId, search, visibleFiles]) => {
+        if (search) {
+          const index = visibleFiles.findIndex(({ name }) =>
+            GLib.pattern_match_simple(
+              search.toLowerCase() + "*",
+              name.toLowerCase(),
+            ),
+          );
+          if (index != -1) {
+            this.tabs[tabId].cursor = index;
+          }
+        }
+      },
+    );
+
+    reaction(
+      () => this.getSelectedUris()[0],
+      () => {
+        this.getHandlers(this.getSelectedUris()[0], (error, result) => {
+          if (!result) {
+            dialogService.alert(String(error));
+            return;
+          }
+          const { handlers } = result;
+          this.setHandlers(result.handlers);
+        });
+      },
+    );
   }
 
   /**
@@ -147,15 +185,16 @@ class DirectoryService {
     const panel = this.panels[this.activePanelId];
     const { cursor, files, location, sortedBy } = this.getActiveTab();
 
-    const panels = {};
-    panels[tabId] = {
+    const tabs = {};
+    tabs[tabId] = {
       cursor,
       files: observable.array(files.slice(), { deep: false }),
       location,
+      search: "",
       selected: [],
       sortedBy,
     };
-    extendObservable(this.tabs, panels);
+    extendObservable(this.tabs, tabs);
 
     panel.tabIds.push(tabId);
     panel.activeTabId = tabId;
@@ -488,11 +527,6 @@ class DirectoryService {
     );
   }
 
-  /** Shows progress of active workers. */
-  jobs() {
-    /** @type {MenuButton} */ (refService.get("toolbarJobs")).popup();
-  }
-
   /**
    * Opens parent location.
    *
@@ -579,35 +613,9 @@ class DirectoryService {
     });
   }
 
-  /** @param {{ keyEvent?: Event, mouseEvent?: Event, rect?: Rectangle, win?: Window }} props */
-  menu(props) {
-    const { keyEvent, mouseEvent, rect, win } = props;
-    const uri = this.getSelectedUris()[0];
-
-    this.getHandlers(uri, (error, result) => {
-      if (!result) {
-        dialogService.alert(String(error));
-        return;
-      }
-
-      const { contentType, handlers } = result;
-
-      if (!handlers.length) {
-        dialogService.alert("No handlers registered for " + contentType + ".");
-        return;
-      }
-
-      this.setHandlers(handlers);
-      const menu = refService.get("ctxMenu");
-
-      if (mouseEvent) {
-        menu.popup_at_pointer(mouseEvent);
-      } else {
-        const rectAnchor = Gravity.SOUTH_EAST;
-        const menuAnchor = Gravity.STATIC;
-        menu.popup_at_rect(win, rect, rectAnchor, menuAnchor, keyEvent);
-      }
-    });
+  /** Shows file actions and progress of active workers. */
+  menu() {
+    /** @type {MenuButton} */ (refService.get("toolbarJobs")).popup();
   }
 
   /**
@@ -875,6 +883,14 @@ class DirectoryService {
     this.ls(/** @type {string} */ (rootUri), tabId);
   }
 
+  /**
+   * @param {number} panelId
+   * @param {string} input
+   */
+  search(panelId, input) {
+    this.getActiveTab(panelId).search = input;
+  }
+
   /** Selects all files. */
   selectAll() {
     const tabId = this.getActiveTabId();
@@ -997,6 +1013,8 @@ class DirectoryService {
     }
 
     tab.selected = selected;
+
+    tab.search = "";
   }
 
   showHidSys() {
@@ -1261,6 +1279,7 @@ decorate(DirectoryService, {
   prevTab: action,
   pushLocation: action,
   removeTab: action,
+  search: action,
   selectAll: action,
   selected: action,
   setActivePanel: action,

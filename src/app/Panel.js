@@ -1,11 +1,17 @@
 const Gdk = imports.gi.Gdk;
-const { DragAction, Gravity } = Gdk;
-const { Pixbuf } = imports.gi.GdkPixbuf;
+const { BUTTON_SECONDARY, DragAction, Gravity } = Gdk;
 const { FileType, Icon } = imports.gi.Gio;
 const GLib = imports.gi.GLib;
+const GObject = imports.gi.GObject;
 const {
   Box,
   Button,
+  CheckButton,
+  ColumnView,
+  ColumnViewColumn,
+  Entry,
+  EventSequence,
+  EventSequenceState,
   GestureClick,
   IconSize,
   Image,
@@ -18,6 +24,9 @@ const {
   Popover,
   ScrolledWindow,
   Separator,
+  SignalListItemFactory,
+  SingleSelection,
+  Sorter,
   StateFlags,
   TreeView,
 } = imports.gi.Gtk;
@@ -32,13 +41,15 @@ const {
   decorate,
   extendObservable,
   observable,
+  reaction,
 } = require("mobx");
 const nullthrows = require("nullthrows").default;
 const { autoBind } = require("../lib/autoBind");
 const { Drag } = require("../lib/Drag");
 const { GioIcon } = require("../lib/GioIcon");
+const { FileObservable } = require("../lib/GtkDom");
 const { h } = require("../lib/GtkInferno");
-const { ListStore } = require("../lib/ListStore");
+const { KeyListener } = require("../lib/KeyListener");
 const { MouseEvent } = require("../lib/MouseEvent");
 const { ToggleButton } = require("../lib/ToggleButton");
 const { directoryService } = require("./directoryService");
@@ -50,132 +61,10 @@ const { refService } = require("./refService");
 const { File, Place } = require("./schema");
 const { select } = require("./select");
 
-/**
- * @typedef IProps
- * @property {File} file
- * @property {boolean} isSelected
- *
- * @extends Component<IProps>
- */
-class DirectoryFileInner extends Component {
-  /** @param {IProps} props */
-  constructor(props) {
-    super(props);
-    autoBind(this, DirectoryFileInner.prototype, __filename);
-  }
-
-  mtime() {
-    const time = this.props.file.modificationTime;
-    const date = new Date(time * 1000);
-
-    const month = ("00" + (date.getMonth() + 1)).slice(-2);
-    const day = ("00" + date.getDate()).slice(-2);
-    const year = ("0000" + date.getFullYear()).slice(-4);
-    const hours = ("00" + date.getHours()).slice(-2);
-    const minutes = ("00" + date.getMinutes()).slice(-2);
-
-    return [month, day, year].join("/") + " " + [hours, minutes].join(":");
-  }
-
-  name() {
-    const file = this.props.file;
-    let filename = file.name;
-    let ext = "";
-
-    const matches = /^(.+)\.(.*?)$/.exec(file.name);
-
-    if (file.fileType !== FileType.DIRECTORY && file.name !== ".." && matches) {
-      filename = matches[1];
-      ext = matches[2];
-    }
-
-    if (file.fileType === FileType.DIRECTORY) {
-      filename = "[" + file.name + "]";
-    }
-    return [filename, ext];
-  }
-
-  render() {
-    const { file, isSelected } = this.props;
-    const [filename, ext] = this.name();
-
-    return h("stub", {
-      ext,
-      filename,
-      // FIXME: Something different in GTK4 icon handling.
-      // icon: file,
-      isSelected,
-      mode: file.mode,
-      mtime: this.mtime(),
-      // FIXME: Something different in GTK4 icon handling.
-      // pixbuf: isSelected ? DirectoryFile.selected : file,
-      shouldSearchSkip: this.shouldSearchSkip,
-      size: this.size(),
-    });
-  }
-
-  /** @param {string} input */
-  shouldSearchSkip(input) {
-    return !GLib.pattern_match_simple(
-      input.toLowerCase() + "*",
-      this.props.file.name.toLowerCase(),
-    );
-  }
-
-  size() {
-    const file = this.props.file;
-    return file.fileType === FileType.DIRECTORY
-      ? "<DIR>"
-      : formatSize(file.size);
-  }
-}
-DirectoryFileInner.selected = { icon: "emblem-default", iconType: "GICON" };
-const DirectoryFile = observer(DirectoryFileInner);
-exports.DirectoryFile = DirectoryFile;
-
-/**
- * @typedef IProps
- * @property {number} panelId
- *
- * @extends Component<IProps>
- */
-class DirectoryFilesInner extends Component {
-  /** @param {IProps} props */
-  constructor(props) {
-    super(props);
-    autoBind(this, DirectoryFilesInner.prototype, __filename);
-  }
-
-  render() {
-    const tabId = this.props.tabId;
-    const files = directoryService.getVisibleTabFiles(tabId);
-    const selected = directoryService.tabs[tabId].selected;
-
-    return h(
-      ListStore,
-      { cols: DirectoryCols },
-      files.map((file, index) => {
-        return h(DirectoryFile, {
-          file,
-          isSelected: selected.indexOf(index) !== -1,
-          key: file.name,
-        });
-      }),
-    );
-  }
-}
-const DirectoryFiles = observer(DirectoryFilesInner);
-
-const DirectoryCols = [
-  { name: "isSelected", type: Boolean },
-  { name: "icon", type: Icon },
-  { name: "pixbuf", type: Pixbuf },
-  { name: "filename" },
-  { name: "ext" },
-  { name: "size" },
-  { name: "mtime" },
-  { name: "mode" },
-];
+const ClickableColumn = GObject.registerClass(
+  { GTypeName: "ClickableColumn" },
+  class ClickableColumn extends Sorter {},
+);
 
 /**
  * @typedef KeyPressEvent
@@ -195,38 +84,6 @@ const DirectoryCols = [
  * @extends Component<IProps>
  */
 class DirectoryInner extends Component {
-  get cols() {
-    const titles = {
-      ext: "Ext",
-      filename: "Name",
-      mode: "Attr",
-      mtime: "Date",
-      size: "Size",
-    };
-
-    const widths = {
-      ext: 50,
-      mode: 45,
-      mtime: 125,
-      size: 55,
-    };
-
-    return DirectoryCols.map((col) => {
-      const title = titles[col.name];
-
-      return this.prefixSort(
-        assign({}, col, {
-          expand: col.name === "filename",
-          min_width: widths[col.name],
-          on_clicked: title ? () => this.handleClicked(col.name) : undefined,
-          on_toggled:
-            col.name === "isSelected" ? this.handleSelected : undefined,
-          title,
-        }),
-      );
-    });
-  }
-
   get files() {
     return directoryService.getVisibleTabFiles(this.tabId);
   }
@@ -250,10 +107,77 @@ class DirectoryInner extends Component {
 
     extendObservable(this, { node: undefined }, { node: observable.ref });
 
-    /** @type {TreeView}} */
-    this.node = /** @type {any} */ (undefined);
+    /** @type {SingleSelection | undefined} */
+    this.cursor = undefined;
+
+    /** @type {ColumnView | undefined} */
+    this.node = undefined;
+
+    this.unsubscribeCursor = () => {};
+
+    this.unsubscribeSearch = () => {};
 
     this.unsubscribeUpdate = autorun(this.focusIfActive);
+
+    this.columns = [
+      { expand: true, name: "filename", title: "Name" },
+      { fixed_width: 50, name: "ext", title: "Ext" },
+      { fixed_width: 55, name: "size", title: "Size" },
+      { fixed_width: 125, name: "mtime", title: "Date" },
+      { fixed_width: 45, name: "mode", title: "Attr" },
+    ].map(({ expand, fixed_width, name, title, type }) => {
+      const factory = new SignalListItemFactory();
+      factory.connect("setup", (_, item) => {
+        if (name == "filename") {
+          const check = new CheckButton();
+          check.connect("toggled", () => {
+            const store = refService.get("store" + this.props.panelId);
+            const [, index] = store.find(item.get_item());
+            if (index != -1) {
+              let { selected } = this.tab;
+              directoryService.selected(
+                this.props.panelId,
+                selected.indexOf(index) === -1
+                  ? selected.concat(index)
+                  : selected.filter((x) => x !== index),
+              );
+            }
+          });
+          const box = new Box();
+          box.append(check);
+          box.append(new Image());
+          const name = new Label();
+          name.set_ellipsize(EllipsizeMode.MIDDLE);
+          box.append(name);
+          item.set_child(box);
+        } else if (type == Icon) {
+          item.set_child(new Image());
+        } else {
+          item.set_child(new Label());
+        }
+      });
+      factory.connect("bind", (_, item) => {
+        const unsubscribe = autorun(() => {
+          if (!item.get_child()) {
+            // FIXME memory leak
+            return;
+          }
+          if (name == "filename") {
+            const check = item.get_child().get_first_child();
+            const icon = check.get_next_sibling();
+            const name = icon.get_next_sibling();
+            const file = item.get_item();
+            check.active = file.isSelected;
+            icon.gicon = Icon.new_for_string(file.icon);
+            name.set_text(file.filename);
+          } else {
+            item.get_child().set_text(item.get_item()[name]);
+          }
+        });
+      });
+      const sorter = new ClickableColumn();
+      return { expand, factory, fixed_width, name, sorter, title };
+    });
   }
 
   componentDidMount() {
@@ -272,7 +196,7 @@ class DirectoryInner extends Component {
       [Gdk.KEY_F7]: { none: directoryService.mkdir },
       [Gdk.KEY_F8]: { none: directoryService.rm },
       [Gdk.KEY_I]: { ctrl: directoryService.invert },
-      [Gdk.KEY_j]: { ctrl: directoryService.jobs },
+      [Gdk.KEY_j]: { ctrl: directoryService.menu },
       [Gdk.KEY_l]: { ctrl: directoryService.ls },
       [Gdk.KEY_t]: { ctrl: directoryService.createTab },
       [Gdk.KEY_u]: { ctrl: directoryService.swap },
@@ -283,32 +207,13 @@ class DirectoryInner extends Component {
   }
 
   componentWillUnmount() {
+    this.unsubscribeCursor();
     this.unsubscribeUpdate();
   }
 
   focusIfActive() {
     if (directoryService.activePanelId === this.props.panelId && this.node) {
       this.node.grab_focus();
-    }
-  }
-
-  /** @param {number} index */
-  handleActivated(index) {
-    directoryService.cursor(this.props.panelId, index);
-    directoryService.open();
-  }
-
-  /** @param {string} colName */
-  handleClicked(colName) {
-    directoryService.sorted({ by: colName, id: this.props.panelId });
-  }
-
-  /** @param {{ index: number, mouseEvent?: any }} ev */
-  handleCursor(ev) {
-    const { index, mouseEvent } = ev;
-    directoryService.cursor(this.props.panelId, index);
-    if (mouseEvent) {
-      directoryService.menu({ mouseEvent });
     }
   }
 
@@ -343,24 +248,34 @@ class DirectoryInner extends Component {
       directoryService.refresh,
     );
   }
-  // tslint-enable: variable-name
 
   /** @param {KeyPressEvent} ev */
   handleKeyPressEvent(ev) {
-    const { cursor, selected } = this.tab;
+    let win = this.node;
+    while (!/window/i.test(win.constructor.name)) {
+      win = win.get_parent();
+    }
 
-    const state = {
-      cursor: cursor,
-      indices: range(0, this.files.length),
-      limit: ev.limit,
-      selected: selected,
-      top: ev.top,
+    ev = {
+      ...ev,
+      limit: 15,
+      rect: null, // FIXME node.get_cell_area(TreePath.new_from_string(String(this._cursor)), null),
+      top: 0,
+      win,
     };
 
+    const { cursor, selected } = this.tab;
+    const state = {
+      cursor,
+      indices: range(0, this.files.length),
+      limit: ev.limit,
+      selected,
+      top: ev.top,
+    };
     const nextState = select(state, ev);
 
     if (state !== nextState) {
-      this.handleCursor({ index: nextState.cursor });
+      directoryService.cursor(this.props.panelId, nextState.cursor);
 
       if (!isEqual(state.selected.slice(), nextState.selected.slice())) {
         directoryService.selected(this.props.panelId, nextState.selected);
@@ -396,11 +311,7 @@ class DirectoryInner extends Component {
         return true;
 
       case Gdk.KEY_Menu:
-        directoryService.menu({
-          keyEvent: ev.nativeEvent,
-          rect: ev.rect,
-          win: ev.win,
-        });
+        directoryService.menu();
         break;
 
       default: {
@@ -420,6 +331,7 @@ class DirectoryInner extends Component {
 
     return false;
   }
+  // tslint-enable: variable-name
 
   /** @param {TreeView} node */
   handleLayout(node) {
@@ -427,76 +339,161 @@ class DirectoryInner extends Component {
     this.focusIfActive();
   }
 
-  /** @param {number} index */
-  handleSelected(index) {
-    let { selected } = this.tab;
-    directoryService.selected(
-      this.props.panelId,
-      selected.indexOf(index) === -1
-        ? selected.concat(index)
-        : selected.filter((x) => x !== index),
-    );
-  }
-
-  /** @param {{ name: string, title: string | null }} col */
-  prefixSort(col) {
-    const { sortedBy } = this.tab;
-    if (col.name === sortedBy) {
-      return assign({}, col, { title: "↑" + col.title });
-    }
-    if ("-" + col.name === sortedBy) {
-      return assign({}, col, { title: "↓" + col.title });
-    }
-    return col;
-  }
-
-  /** @param {TreeView} node */
   ref(node) {
-    this.node = node;
+    if (node) {
+      this.node = node;
+      node.connect("activate", (_, index) => {
+        directoryService.cursor(this.props.panelId, index);
+        directoryService.open();
+      });
+      node.sorter.connect("changed", (a, b, c, d) => {
+        for (const { factory, name } of this.columns) {
+          if (node.sorter.primary_sort_column.factory == factory) {
+            directoryService.sorted({ by: name, id: this.props.panelId });
+          }
+        }
+      });
+      new KeyListener(node).on("key-press-event", this.handleKeyPressEvent);
+      const gesture = new GestureClick();
+      gesture.set_button(BUTTON_SECONDARY);
+      gesture.connect("pressed", () => {
+        gesture.set_state(EventSequenceState.CLAIMED);
+        refService.get("jobs").popup();
+      });
+      node.add_controller(gesture);
+    }
+  }
+
+  refCursor(selection) {
+    if (selection) {
+      this.cursor = selection;
+      selection.connect("selection-changed", () => {
+        const { selected } = selection;
+        directoryService.cursor(this.props.panelId, selected);
+      });
+      // Why not set this as selected property in render?
+      // Tried but there was some race condition.
+      this.unsubscribeCursor = reaction(
+        () => this.tab.cursor,
+        (cursor) => {
+          selection.selected = cursor;
+        },
+      );
+    }
+  }
+
+  refSearch(entry) {
+    if (entry) {
+      entry.connect("activate", () => {
+        directoryService.open();
+      });
+      entry.connect("changed", () => {
+        directoryService.search(this.props.panelId, entry.text);
+        if (!entry.text) {
+          this.node.grab_focus();
+        } else if (!entry.has_focus) {
+          entry.grab_focus_without_selecting();
+        }
+      });
+      new KeyListener(entry).on("key-press-event", this.handleKeyPressEvent);
+      this.unsubscribeSearch = reaction(
+        () => this.tab.search,
+        (search) => {
+          if (entry.text != search) {
+            entry.text = search;
+          }
+        },
+      );
+    }
   }
 
   render() {
-    const { cursor } = this.tab;
+    const { sortedBy } = this.tab;
+    return h(Box, { orientation: Orientation.VERTICAL, vexpand: true }, [
+      h(
+        ScrolledWindow,
+        { hscrollbar_policy: PolicyType.NEVER, vexpand: true },
+        [
+          h(ColumnView, { model: this.cursor, ref: this.ref }, [
+            this.columns.map(
+              ({ expand, factory, fixed_width, name, sorter, title }) =>
+                h(ColumnViewColumn, {
+                  expand,
+                  factory,
+                  fixed_width,
+                  sorter,
+                  title:
+                    name === sortedBy
+                      ? "↑" + title
+                      : "-" + name === sortedBy
+                        ? "↓" + title
+                        : title,
+                }),
+            ),
+          ]),
+        ],
+      ),
+      h(Entry, {
+        input_interceptor: this.node,
+        placeholder_text: "Search",
+        ref: this.refSearch,
+      }),
+      h("stub-box", [
+        h(
+          "list-store",
+          {
+            item_type: FileObservable,
+            ref: refService.set("store" + this.props.panelId),
+          },
+          [
+            this.files.map((file) => {
+              let filename = file.name;
+              let ext = "";
+              const matches = /^(.+)\.(.*?)$/.exec(file.name);
+              if (
+                file.fileType !== FileType.DIRECTORY &&
+                file.name !== ".." &&
+                matches
+              ) {
+                filename = matches[1];
+                ext = matches[2];
+              }
+              if (file.fileType === FileType.DIRECTORY) {
+                filename = "[" + file.name + "]";
+              }
 
-    if (directoryService.isGrid) {
-      return h(
-        "icon-view",
-        {
-          activatedCallback: this.handleActivated,
-          cols: this.cols,
-          cursor,
-          cursorCallback: this.handleCursor,
-          dragAction: DragAction.COPY + DragAction.MOVE,
-          item_padding: 0,
-          item_width: ListStore.iconSize,
-          keyPressEventCallback: this.handleKeyPressEvent,
-          layoutCallback: this.handleLayout,
-          // FIXME: dom.addEventListener is not a function
-          // on_drag_data_get: this.handleDrag,
-          // on_drag_data_received: this.handleDrop,
-          ref: this.ref,
-        },
-        h(DirectoryFiles, { tabId: this.tabId }),
-      );
-    }
+              const date = new Date(file.modificationTime * 1000);
 
-    return h(
-      "tree-view",
-      {
-        activatedCallback: this.handleActivated,
-        cols: this.cols,
-        cursor,
-        cursorCallback: this.handleCursor,
-        dragAction: DragAction.COPY + DragAction.MOVE,
-        keyPressEventCallback: this.handleKeyPressEvent,
-        layoutCallback: this.handleLayout,
-        // FIXME: dom.addEventListener is not a function
-        // on_drag_data_get: this.handleDrag,
-        // on_drag_data_received: this.handleDrop,
-        ref: this.ref,
-      },
-      h(DirectoryFiles, { tabId: this.tabId }),
-    );
+              return h("file-observable", {
+                ext,
+                filename,
+                icon: file.icon,
+                mode: file.mode,
+                mtime:
+                  [
+                    ("00" + (date.getMonth() + 1)).slice(-2),
+                    ("00" + date.getDate()).slice(-2),
+                    ("0000" + date.getFullYear()).slice(-4),
+                  ].join("/") +
+                  " " +
+                  [
+                    ("00" + date.getHours()).slice(-2),
+                    ("00" + date.getMinutes()).slice(-2),
+                  ].join(":"),
+                size:
+                  file.fileType === FileType.DIRECTORY
+                    ? "<DIR>"
+                    : formatSize(file.size),
+              });
+            }),
+          ],
+        ),
+        h(SingleSelection, {
+          model: refService.get("store" + this.props.panelId),
+          ref: this.refCursor,
+        }),
+      ]),
+    ]);
   }
 }
 decorate(DirectoryInner, {
@@ -1030,15 +1027,7 @@ class PanelInner extends Component {
       ]),
       h(Separator),
 
-      h(
-        ScrolledWindow,
-        {
-          hscrollbar_policy: PolicyType.NEVER,
-          key: "DIRECTORY",
-          vexpand: true,
-        },
-        [h(Directory, { panelId })],
-      ),
+      h(Directory, { key: "DIRECTORY", panelId }),
       h(Box, { border_width: 4, key: "STATS" }, [
         h(Label, {
           label:
