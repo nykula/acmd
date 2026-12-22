@@ -1,8 +1,7 @@
-const Gdk = imports.gi.Gdk;
-const { BUTTON_SECONDARY, DragAction, Gravity } = Gdk;
-const { FileType, Icon } = imports.gi.Gio;
-const GLib = imports.gi.GLib;
-const GObject = imports.gi.GObject;
+const Gdk = require("gi://Gdk");
+const { BUTTON_SECONDARY } = Gdk;
+const { FileType, Icon } = require("gi://Gio");
+const GObject = require("gi://GObject");
 const {
   Box,
   Button,
@@ -10,15 +9,11 @@ const {
   ColumnView,
   ColumnViewColumn,
   Entry,
-  EventSequence,
   EventSequenceState,
   GestureClick,
-  IconSize,
   Image,
   Label,
-  Menu,
   MenuButton,
-  MenuItem,
   Orientation,
   PolicyType,
   Popover,
@@ -29,11 +24,11 @@ const {
   Sorter,
   StateFlags,
   TreeView,
-} = imports.gi.Gtk;
-const { EllipsizeMode } = imports.gi.Pango;
+  Widget,
+} = require("gi://Gtk");
+const { EllipsizeMode } = require("gi://Pango");
 const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
-const { assign, isEqual, range } = require("lodash");
 const {
   action,
   autorun,
@@ -45,22 +40,20 @@ const {
 } = require("mobx");
 const nullthrows = require("nullthrows").default;
 const { autoBind } = require("../lib/autoBind");
-const { Drag } = require("../lib/Drag");
 const { GioIcon } = require("../lib/GioIcon");
 const { FileObservable } = require("../lib/GtkDom");
 const { h } = require("../lib/GtkInferno");
 const { KeyListener } = require("../lib/KeyListener");
-const { MouseEvent } = require("../lib/MouseEvent");
 const { ToggleButton } = require("../lib/ToggleButton");
 const { directoryService } = require("./directoryService");
 const { formatSize } = require("./formatSize");
 const { GioUri } = require("./gioService");
-const { jobService } = require("./jobService");
 const { placeService } = require("./placeService");
 const { refService } = require("./refService");
 const { File, Place } = require("./schema");
 const { select } = require("./select");
 
+/** @type {any} */
 const ClickableColumn = GObject.registerClass(
   { GTypeName: "ClickableColumn" },
   class ClickableColumn extends Sorter {},
@@ -68,20 +61,16 @@ const ClickableColumn = GObject.registerClass(
 
 /**
  * @typedef KeyPressEvent
- * @property {boolean} altKey
- * @property {boolean} ctrlKey
- * @property {number} limit
- * @property {any} nativeEvent
- * @property {any} rect
- * @property {boolean} shiftKey
- * @property {number} top
- * @property {any} win
- * @property {any} which
+ * @property {boolean | undefined} altKey
+ * @property {boolean | undefined} ctrlKey
+ * @property {boolean | undefined} metaKey
+ * @property {boolean | undefined} shiftKey
+ * @property {number} which
  *
- * @typedef IProps
+ * @typedef DirectoryProps
  * @property {number} panelId
  *
- * @extends Component<IProps>
+ * @extends Component<DirectoryProps>
  */
 class DirectoryInner extends Component {
   get files() {
@@ -89,14 +78,14 @@ class DirectoryInner extends Component {
   }
 
   get tab() {
-    return directoryService.tabs[this.tabId];
+    return nullthrows(directoryService.tabs[this.tabId]);
   }
 
   get tabId() {
     return directoryService.getActiveTabId(this.props.panelId);
   }
 
-  /** @param {IProps} props */
+  /** @param {DirectoryProps} props */
   constructor(props) {
     super(props);
 
@@ -125,9 +114,9 @@ class DirectoryInner extends Component {
       { fixed_width: 55, name: "size", title: "Size" },
       { fixed_width: 125, name: "mtime", title: "Date" },
       { fixed_width: 45, name: "mode", title: "Attr" },
-    ].map(({ expand, fixed_width, name, title, type }) => {
+    ].map(({ expand, fixed_width, name, title }) => {
       const factory = new SignalListItemFactory();
-      factory.connect("setup", (_, item) => {
+      factory.connect("setup", (_, /** @type {any} FIXME */ item) => {
         if (name == "filename") {
           const check = new CheckButton();
           check.connect("toggled", () => {
@@ -150,13 +139,11 @@ class DirectoryInner extends Component {
           name.set_ellipsize(EllipsizeMode.MIDDLE);
           box.append(name);
           item.set_child(box);
-        } else if (type == Icon) {
-          item.set_child(new Image());
         } else {
           item.set_child(new Label());
         }
       });
-      factory.connect("bind", (_, item) => {
+      factory.connect("bind", (_, /** @type {any} FIXME */ item) => {
         const unsubscribe = autorun(() => {
           if (!item.get_child()) {
             // FIXME memory leak
@@ -180,6 +167,7 @@ class DirectoryInner extends Component {
     });
   }
 
+  /** @override */
   componentDidMount() {
     this.handlers = {
       [Gdk.KEY_a]: { ctrl: directoryService.selectAll },
@@ -206,6 +194,7 @@ class DirectoryInner extends Component {
     };
   }
 
+  /** @override */
   componentWillUnmount() {
     this.unsubscribeCursor();
     this.unsubscribeUpdate();
@@ -217,67 +206,29 @@ class DirectoryInner extends Component {
     }
   }
 
-  // tslint:disable:variable-name
-  /**
-   * @param {any} _node
-   * @param {any} _dragContext
-   * @param {{ set_uris(uris: string[]): void }} selectionData
-   */
-  handleDrag(_node, _dragContext, selectionData) {
-    selectionData.set_uris(directoryService.getUris());
-  }
-
-  /**
-   * @param {any} _node
-   * @param {{ get_selected_action(): number }} dragContext
-   * @param {number} _x
-   * @param {number} _y
-   * @param {{ get_uris(): string[] }} selectionData
-   */
-  handleDrop(_node, dragContext, _x, _y, selectionData) {
-    const selectedAction = dragContext.get_selected_action();
-    const uris = selectionData.get_uris();
-    const { location } = this.tab;
-
-    jobService.run(
-      {
-        destUri: location,
-        type: selectedAction === DragAction.MOVE ? "mv" : "cp",
-        uris,
-      },
-      directoryService.refresh,
-    );
-  }
-
   /** @param {KeyPressEvent} ev */
   handleKeyPressEvent(ev) {
-    let win = this.node;
-    while (!/window/i.test(win.constructor.name)) {
+    /** @type {Widget | null} */ let win = /** @type {any} */ (this.node);
+    while (win && !/window/i.test(win.constructor.name)) {
       win = win.get_parent();
     }
-
-    ev = {
-      ...ev,
-      limit: 15,
-      rect: null, // FIXME node.get_cell_area(TreePath.new_from_string(String(this._cursor)), null),
-      top: 0,
-      win,
-    };
 
     const { cursor, selected } = this.tab;
     const state = {
       cursor,
-      indices: range(0, this.files.length),
-      limit: ev.limit,
+      indices: Array.from({ length: this.files.length }).map((_, i) => i),
+      limit: 15,
       selected,
-      top: ev.top,
+      top: 0,
     };
     const nextState = select(state, ev);
 
     if (state !== nextState) {
       directoryService.cursor(this.props.panelId, nextState.cursor);
 
-      if (!isEqual(state.selected.slice(), nextState.selected.slice())) {
+      if (
+        JSON.stringify(state.selected) != JSON.stringify(nextState.selected)
+      ) {
         directoryService.selected(this.props.panelId, nextState.selected);
       }
 
@@ -339,6 +290,7 @@ class DirectoryInner extends Component {
     this.focusIfActive();
   }
 
+  /** @param {ColumnView} node */
   ref(node) {
     if (node) {
       this.node = node;
@@ -346,9 +298,12 @@ class DirectoryInner extends Component {
         directoryService.cursor(this.props.panelId, index);
         directoryService.open();
       });
-      node.sorter.connect("changed", (a, b, c, d) => {
+      node.sorter.connect("changed", () => {
         for (const { factory, name } of this.columns) {
-          if (node.sorter.primary_sort_column.factory == factory) {
+          if (
+            /** @type {any} FIXME */ (node.sorter).primary_sort_column
+              .factory == factory
+          ) {
             directoryService.sorted({ by: name, id: this.props.panelId });
           }
         }
@@ -364,6 +319,7 @@ class DirectoryInner extends Component {
     }
   }
 
+  /** @param {SingleSelection} selection */
   refCursor(selection) {
     if (selection) {
       this.cursor = selection;
@@ -382,6 +338,7 @@ class DirectoryInner extends Component {
     }
   }
 
+  /** @param {Entry} entry */
   refSearch(entry) {
     if (entry) {
       entry.connect("activate", () => {
@@ -390,7 +347,7 @@ class DirectoryInner extends Component {
       entry.connect("changed", () => {
         directoryService.search(this.props.panelId, entry.text);
         if (!entry.text) {
-          this.node.grab_focus();
+          nullthrows(this.node).grab_focus();
         } else if (!entry.has_focus) {
           entry.grab_focus_without_selecting();
         }
@@ -407,6 +364,7 @@ class DirectoryInner extends Component {
     }
   }
 
+  /** @override */
   render() {
     const { sortedBy } = this.tab;
     return h(Box, { orientation: Orientation.VERTICAL, vexpand: true }, [
@@ -414,27 +372,32 @@ class DirectoryInner extends Component {
         ScrolledWindow,
         { hscrollbar_policy: PolicyType.NEVER, vexpand: true },
         [
-          h(ColumnView, { model: this.cursor, ref: this.ref }, [
-            this.columns.map(
-              ({ expand, factory, fixed_width, name, sorter, title }) =>
-                h(ColumnViewColumn, {
-                  expand,
-                  factory,
-                  fixed_width,
-                  sorter,
-                  title:
-                    name === sortedBy
-                      ? "↑" + title
-                      : "-" + name === sortedBy
-                        ? "↓" + title
-                        : title,
-                }),
-            ),
-          ]),
+          this.cursor
+            ? h(
+                ColumnView,
+                { model: this.cursor, ref: this.ref },
+                this.columns.map(
+                  ({ expand, factory, fixed_width, name, sorter, title }) =>
+                    h(ColumnViewColumn, {
+                      expand: !!expand,
+                      factory,
+                      // GTK wants it to be number, but undefined actually works.
+                      fixed_width: /** @type {any} */ (fixed_width),
+                      sorter,
+                      title:
+                        name === sortedBy
+                          ? "↑" + title
+                          : "-" + name === sortedBy
+                            ? "↓" + title
+                            : title,
+                    }),
+                ),
+              )
+            : null,
         ],
       ),
       h(Entry, {
-        input_interceptor: this.node,
+        // input_interceptor: this.node, // FIXME Uncomment when OpenBSD updates GTK.
         placeholder_text: "Search",
         ref: this.refSearch,
       }),
@@ -445,48 +408,46 @@ class DirectoryInner extends Component {
             item_type: FileObservable,
             ref: refService.set("store" + this.props.panelId),
           },
-          [
-            this.files.map((file) => {
-              let filename = file.name;
-              let ext = "";
-              const matches = /^(.+)\.(.*?)$/.exec(file.name);
-              if (
-                file.fileType !== FileType.DIRECTORY &&
-                file.name !== ".." &&
-                matches
-              ) {
-                filename = matches[1];
-                ext = matches[2];
-              }
-              if (file.fileType === FileType.DIRECTORY) {
-                filename = "[" + file.name + "]";
-              }
+          this.files.map((file) => {
+            let filename = file.name;
+            let ext = "";
+            const matches = /^(.+)\.(.*?)$/.exec(file.name);
+            if (
+              file.fileType !== FileType.DIRECTORY &&
+              file.name !== ".." &&
+              matches
+            ) {
+              filename = nullthrows(matches[1]);
+              ext = nullthrows(matches[2]);
+            }
+            if (file.fileType === FileType.DIRECTORY) {
+              filename = "[" + file.name + "]";
+            }
 
-              const date = new Date(file.modificationTime * 1000);
+            const date = new Date(file.modificationTime * 1000);
 
-              return h("file-observable", {
-                ext,
-                filename,
-                icon: file.icon,
-                mode: file.mode,
-                mtime:
-                  [
-                    ("00" + (date.getMonth() + 1)).slice(-2),
-                    ("00" + date.getDate()).slice(-2),
-                    ("0000" + date.getFullYear()).slice(-4),
-                  ].join("/") +
-                  " " +
-                  [
-                    ("00" + date.getHours()).slice(-2),
-                    ("00" + date.getMinutes()).slice(-2),
-                  ].join(":"),
-                size:
-                  file.fileType === FileType.DIRECTORY
-                    ? "<DIR>"
-                    : formatSize(file.size),
-              });
-            }),
-          ],
+            return h("file-observable", {
+              ext,
+              filename,
+              icon: file.icon,
+              mode: file.mode,
+              mtime:
+                [
+                  ("00" + (date.getMonth() + 1)).slice(-2),
+                  ("00" + date.getDate()).slice(-2),
+                  ("0000" + date.getFullYear()).slice(-4),
+                ].join("/") +
+                " " +
+                [
+                  ("00" + date.getHours()).slice(-2),
+                  ("00" + date.getMinutes()).slice(-2),
+                ].join(":"),
+              size:
+                file.fileType === FileType.DIRECTORY
+                  ? "<DIR>"
+                  : formatSize(file.size),
+            });
+          }),
         ),
         h(SingleSelection, {
           model: refService.get("store" + this.props.panelId),
@@ -505,45 +466,20 @@ const Directory = observer(DirectoryInner);
 exports.Directory = Directory;
 
 /**
- * @typedef IProps
+ * @typedef PlacePopoverEntryProps
  * @property {number} panelId
  * @property {Place} place
  *
- * @extends Component<IProps>
+ * @extends Component<PlacePopoverEntryProps>
  */
 class PlacePopoverEntryInner extends Component {
-  /**
-   * @param {IProps} props
-   */
+  /** @param {PlacePopoverEntryProps} props */
   constructor(props) {
     super(props);
     autoBind(this, PlacePopoverEntryInner.prototype, __filename);
 
     /** @type {Button | null} */
     this.button = null;
-  }
-
-  /** @param {{ action: number, uris: string[] }} ev */
-  handleDrop(ev) {
-    jobService.run(
-      {
-        destUri: nullthrows(this.props.place.rootUri),
-        type: ev.action === DragAction.MOVE ? "mv" : "cp",
-        uris: ev.uris,
-      },
-      directoryService.refresh,
-    );
-  }
-
-  handleMenu() {
-    const menu = nullthrows(placeService.menus[this.props.panelId]);
-    placeService.select(this.props.place);
-    menu.popup_at_widget(
-      nullthrows(this.button),
-      Gravity.CENTER,
-      Gravity.STATIC,
-      null,
-    );
   }
 
   /** @param {Button | null} button */
@@ -559,15 +495,11 @@ class PlacePopoverEntryInner extends Component {
       nullthrows(placeService.popovers[this.props.panelId]).hide();
     });
 
-    new Drag(button).onDrop(this.handleDrop);
-
-    MouseEvent.connectMenu(button, this.handleMenu);
-
-    // FIXME: No popup-menu in GTK4.
-    return;
-    button.connect("popup-menu", this.handleMenu);
+    // FIXME GTK4 Drag.
+    // FIXME GTK4 Menu.
   }
 
+  /** @override */
   render() {
     const { place } = this.props;
 
@@ -582,7 +514,6 @@ class PlacePopoverEntryInner extends Component {
         h(Box, { spacing: 4 }, [
           h(Image, {
             gicon: GioIcon.get(place),
-            icon_size: IconSize.SMALL_TOOLBAR,
           }),
 
           h(Label, { label: place.name }),
@@ -594,13 +525,13 @@ class PlacePopoverEntryInner extends Component {
 const PlacePopoverEntry = observer(PlacePopoverEntryInner);
 
 /**
- * @typedef IProps
+ * @typedef PlaceMenuProps
  * @property {number} panelId
  *
- * @extends Component<IProps>
+ * @extends Component<PlaceMenuProps>
  */
 class PlaceMenuInner extends Component {
-  /** @param {IProps} props */
+  /** @param {PlaceMenuProps} props */
   constructor(props) {
     super(props);
     autoBind(this, PlaceMenuInner.prototype, __filename);
@@ -613,12 +544,12 @@ class PlaceMenuInner extends Component {
     );
   }
 
-  /** @param {Menu | null} menu */
+  /** @param {Popover| null} menu */
   ref(menu) {
     placeService.menus[this.props.panelId] = menu;
   }
 
-  /** @param {MenuItem | null} item */
+  /** @param {Button | null} item */
   refMount(item) {
     if (item) {
       item.connect("activate", () => {
@@ -628,7 +559,7 @@ class PlaceMenuInner extends Component {
     }
   }
 
-  /** @param {MenuItem | null} item */
+  /** @param {Button | null} item */
   refOpen(item) {
     if (item) {
       item.connect("activate", () => {
@@ -640,7 +571,7 @@ class PlaceMenuInner extends Component {
     }
   }
 
-  /** @param {MenuItem | null} item */
+  /** @param {Button | null} item */
   refUnmount(item) {
     if (item) {
       item.connect("activate", () => {
@@ -650,19 +581,20 @@ class PlaceMenuInner extends Component {
     }
   }
 
+  /** @override */
   render() {
-    const { selected } = nullthrows(this.props.placeService);
+    const { selected } = nullthrows(placeService);
 
     return h("stub-box", [
-      h(Menu, { ref: this.ref }, [
-        h(MenuItem, {
+      h(Popover, { ref: this.ref }, [
+        h(Button, {
           key: "Open",
           label: "Open",
           ref: this.refOpen,
         }),
 
         selected && !selected.rootUri && selected.uuid
-          ? h(MenuItem, {
+          ? h(Button, {
               key: "Mount",
               label: "Mount",
               ref: this.refMount,
@@ -670,7 +602,7 @@ class PlaceMenuInner extends Component {
           : null,
 
         selected && selected.canUnmount && !this.isActive()
-          ? h(MenuItem, {
+          ? h(Button, {
               key: "Unmount",
               label: "Unmount",
               ref: this.refUnmount,
@@ -684,40 +616,17 @@ const PlaceMenu = observer(PlaceMenuInner);
 exports.PlaceMenu = PlaceMenu;
 
 /**
- * @typedef IProps
+ * @typedef PlacesEntryProps
  * @property {number} panelId
  * @property {Place} place
  *
- * @extends Component<IProps>
+ * @extends Component<PlacesEntryProps>
  */
 class PlacesEntryInner extends Component {
-  /** @param {IProps} props */
+  /** @param {PlacesEntryProps} props */
   constructor(props) {
     super(props);
     autoBind(this, PlacesEntryInner.prototype, __filename);
-  }
-
-  /** @param {{ action: number, uris: string[] }} ev */
-  handleDrop(ev) {
-    jobService.run(
-      {
-        destUri: nullthrows(this.props.place.rootUri),
-        type: ev.action === DragAction.MOVE ? "mv" : "cp",
-        uris: ev.uris,
-      },
-      directoryService.refresh,
-    );
-  }
-
-  /** @param {Button} button */
-  handleMenu(button) {
-    placeService.select(this.props.place);
-    nullthrows(placeService.menus[this.props.panelId]).popup_at_widget(
-      button,
-      Gravity.CENTER,
-      Gravity.STATIC,
-      null,
-    );
   }
 
   handlePressed() {
@@ -730,6 +639,7 @@ class PlacesEntryInner extends Component {
     );
   }
 
+  /** @override */
   render() {
     const { icon, iconType, name } = this.props.place;
 
@@ -738,9 +648,9 @@ class PlacesEntryInner extends Component {
       {
         active: this.isActive(),
         can_focus: false,
-        dropCallback: this.handleDrop,
+        // FIXME GTK4 Drag-and-drop.
         has_frame: false,
-        menuCallback: this.handleMenu,
+        // FIXME GTK4 Menu.
         pressedCallback: this.handlePressed,
         tooltip_text: placeService.status(this.props.place),
       },
@@ -748,9 +658,8 @@ class PlacesEntryInner extends Component {
         h(Box, { spacing: 4 }, [
           h(Image, {
             gicon: GioIcon.get({ icon: icon, iconType: iconType }),
-            icon_size: IconSize.SMALL_TOOLBAR,
           }),
-          h(Label, { label: placeService.shortNames[name] }),
+          h(Label, { label: nullthrows(placeService.shortNames[name]) }),
         ]),
       ],
     );
@@ -759,16 +668,16 @@ class PlacesEntryInner extends Component {
 const PlacesEntry = observer(PlacesEntryInner);
 
 /**
- * @typedef IProps
+ * @typedef TabListItemProps
  * @property {boolean} active
  * @property {string} icon
  * @property {number} id
  * @property {number} panelId
  *
- * @extends Component<IProps>
+ * @extends Component<TabListItemProps>
  */
 class TabListItemInner extends Component {
-  /** @param {IProps} props */
+  /** @param {TabListItemProps} props */
   constructor(props) {
     super(props);
     autoBind(this, TabListItemInner.prototype, __filename);
@@ -778,10 +687,11 @@ class TabListItemInner extends Component {
     directoryService.setActiveTab(this.props.id);
   }
 
+  /** @override */
   render() {
     const { active, icon } = this.props;
 
-    const { location } = directoryService.tabs[this.props.id];
+    const { location } = nullthrows(directoryService.tabs[this.props.id]);
     let text = location.replace(/^.*\//, "") || "/";
 
     return h(
@@ -797,7 +707,6 @@ class TabListItemInner extends Component {
           icon
             ? h(Image, {
                 icon_name: icon + "-symbolic",
-                icon_size: IconSize.SMALL_TOOLBAR,
               })
             : null,
           h(Label, { label: text }),
@@ -810,26 +719,28 @@ const TabListItem = observer(TabListItemInner);
 exports.TabListItem = TabListItem;
 
 /**
- * @typedef IProps
- * @property {number} panelId
+ * @typedef PanelProps
+ * @property {number} id
  *
- * @extends Component<IProps>
+ * @extends Component<PanelProps>
  */
 class PanelInner extends Component {
   get stats() {
     const tabId = directoryService.getActiveTabId(this.props.id);
     const files = directoryService.getVisibleTabFiles(tabId);
-    const { selected } = directoryService.tabs[tabId];
+    const { selected } = nullthrows(directoryService.tabs[tabId]);
 
     return {
       selectedCount: selected.length,
-      selectedSize: TotalSize(selected.map((index) => files[index])),
+      selectedSize: TotalSize(
+        selected.map((index) => nullthrows(files[index])),
+      ),
       totalCount: files.length,
       totalSize: TotalSize(files),
     };
   }
 
-  /** @param {IProps} props */
+  /** @param {PanelProps} props */
   constructor(props) {
     super(props);
     autoBind(this, PanelInner.prototype, __filename);
@@ -842,6 +753,7 @@ class PanelInner extends Component {
     this.unsubscribeSelection = autorun(this.updateSelection);
   }
 
+  /** @override */
   componentWillUnmount() {
     this.unsubscribeSelection();
   }
@@ -878,30 +790,29 @@ class PanelInner extends Component {
     if (popover) {
       placeService.popovers[this.props.id] = popover;
       popover.connect("show", () => {
-        const place = directoryService.getActivePlace(this.props.id);
+        const place = nullthrows(
+          directoryService.getActivePlace(this.props.id),
+        );
         const index = placeService.places.indexOf(place);
 
-        const box = /** @type {Box} */ (popover.get_children()[0]);
-        box.get_children()[index].grab_focus();
+        const box = /** @type {Box} */ (popover.get_child());
+        let child = box.get_first_child();
+        for (let i = 0; child && i < index; i++) {
+          child = child.get_next_sibling();
+        }
+        if (child) {
+          child.grab_focus();
+        }
       });
     }
   }
 
-  /** @param {Button | null} button */
+  /** @param {MenuButton | null} button */
   refPlaceToggle(button) {
     if (button) {
       placeService.toggles[this.props.id] = button;
-      new Drag(button).onEnter(this.showPlace);
-
-      MouseEvent.connectMenu(button, () => {
-        placeService.select(directoryService.getActivePlace(this.props.id));
-        nullthrows(placeService.menus[this.props.id]).popup_at_widget(
-          button,
-          Gravity.CENTER,
-          Gravity.STATIC,
-          null,
-        );
-      });
+      // FIXME GTK4 Drag.
+      // FIXME GTK4 Menu.
     }
   }
 
@@ -912,10 +823,13 @@ class PanelInner extends Component {
     }
   }
 
+  /** @override */
   render() {
     const panelId = this.props.id;
-    const activePlace = directoryService.getActivePlace(panelId);
-    const { activeTabId, tabIds } = directoryService.panels[panelId];
+    const activePlace = nullthrows(directoryService.getActivePlace(panelId));
+    const { activeTabId, tabIds } = nullthrows(
+      directoryService.panels[panelId],
+    );
     const { selectedCount, selectedSize, totalCount, totalSize } = this.stats;
 
     let placePopoverChildren = placeService.places.map((place) =>
@@ -943,27 +857,31 @@ class PanelInner extends Component {
 
       h(Box, { key: "PLACE" }, [
         h(Box, [
-          h(
-            MenuButton,
-            {
-              can_focus: false,
-              popover: placeService.popovers[this.props.id],
-              ref: this.refPlaceToggle,
-            },
-            [
-              h(Box, { spacing: 4 }, [
-                h(Image, {
-                  gicon: GioIcon.get(activePlace),
-                  icon_size: IconSize.SMALL_TOOLBAR,
-                }),
-                h(Label, { label: placeService.shortNames[activePlace.name] }),
-                h(Image, {
-                  icon_name: "pan-down-symbolic",
-                  icon_size: IconSize.SMALL_TOOLBAR,
-                }),
-              ]),
-            ],
-          ),
+          placeService.popovers[this.props.id]
+            ? h(
+                MenuButton,
+                {
+                  can_focus: false,
+                  popover: nullthrows(placeService.popovers[this.props.id]),
+                  ref: this.refPlaceToggle,
+                },
+                [
+                  h(Box, { spacing: 4 }, [
+                    h(Image, {
+                      gicon: GioIcon.get(activePlace),
+                    }),
+                    h(Label, {
+                      label: nullthrows(
+                        placeService.shortNames[activePlace.name],
+                      ),
+                    }),
+                    h(Image, {
+                      icon_name: "pan-down-symbolic",
+                    }),
+                  ]),
+                ],
+              )
+            : null,
 
           h("stub-box", [
             h(Popover, { ref: this.refPlacePopover }, [
@@ -976,7 +894,7 @@ class PanelInner extends Component {
           ]),
         ]),
 
-        h(Box, { border_width: 4, hexpand: true }, [
+        h(Box, { hexpand: true }, [
           h(Label, { label: placeService.status(activePlace) }),
         ]),
 
@@ -1028,7 +946,7 @@ class PanelInner extends Component {
       h(Separator),
 
       h(Directory, { key: "DIRECTORY", panelId }),
-      h(Box, { border_width: 4, key: "STATS" }, [
+      h(Box, { key: "STATS" }, [
         h(Label, {
           label:
             formatSize(selectedSize) +

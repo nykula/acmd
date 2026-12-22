@@ -1,4 +1,5 @@
-const { File } = imports.gi.Gio;
+const { File } = require("gi://Gio");
+
 const { autoBind } = require("../lib/autoBind");
 const { gioService } = require("./gioService");
 

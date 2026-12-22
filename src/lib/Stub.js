@@ -1,5 +1,4 @@
-const { TreeIter } = imports.gi.Gtk;
-const { noop } = require("lodash");
+const { TreeIter } = require("gi://Gtk");
 
 /**
  * @param {any=} node
@@ -23,9 +22,6 @@ function Stub(node) {
     },
   });
 }
-
-// Work around error TS6133 "declared but its value is never read".
-noop(TreeIter);
 
 /**
  * @type {TreeIter | undefined}

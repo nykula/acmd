@@ -1,20 +1,17 @@
 // tslint:disable:variable-name
 
-const Gio = imports.gi.Gio;
+const Gio = require("gi://Gio");
 const {
   AppInfoCreateFlags,
-  AsyncResult,
   File,
   FileCreateFlags,
-  FileEnumerator,
-  FileInfo,
   FileQueryInfoFlags,
   SubprocessFlags,
 } = Gio;
-const GLib = imports.gi.GLib;
+const GLib = require("gi://GLib");
 const { MAXINT32, PRIORITY_DEFAULT } = GLib;
 const { waterfall } = require("async");
-const { noop } = require("lodash");
+const nullthrows = require("nullthrows").default;
 
 const { autoBind } = require("../lib/autoBind");
 const schema = require("./schema");
@@ -22,8 +19,8 @@ const schema = require("./schema");
 /**
  * Calls an async method on a Gio object, given a Node-style callback.
  *
- * @param {(readyCallback: (_: any, result: AsyncResult) => void) => void} start
- * @param {(asyncResult: AsyncResult) => any} finish
+ * @param {(readyCallback: (_: any, result: Gio.AsyncResult) => void) => void} start
+ * @param {(asyncResult: Gio.AsyncResult) => any} finish
  * @param {(error?: any, result?: any) => void} callback
  */
 function GioAsync(start, finish, callback) {
@@ -73,7 +70,10 @@ const GioUri = {
    * @param {string} gioOutput
    */
   unescape(gioOutput) {
-    return GLib.uri_unescape_string(gioOutput, null).replace(/^file:\/\//, "");
+    return nullthrows(GLib.uri_unescape_string(gioOutput, null)).replace(
+      /^file:\/\//,
+      "",
+    );
   },
 };
 exports.GioUri = GioUri;
@@ -91,9 +91,9 @@ class GioService {
    * Runs a subprocess and returns its output.
    *
    * @param {string[]} argv
-   * @param {(error?: Error, stdout?: string) => void} callback
+   * @param {(error?: Error, stdout?: string) => void} [callback]
    */
-  communicate(argv, callback = noop) {
+  communicate(argv, callback) {
     const subprocess = new this.Gio.Subprocess({
       argv,
       flags: SubprocessFlags.STDOUT_PIPE,
@@ -109,12 +109,14 @@ class GioService {
 
       (error, result) => {
         if (!result) {
-          callback(error);
+          if (callback) {
+            callback(error);
+          }
           return;
         }
-
-        const stdout = /** @type {string} */ (result[1]);
-        callback(undefined, stdout);
+        if (callback) {
+          callback(undefined, /** @type {string} */ (result[1]));
+        }
       },
     );
   }
@@ -122,7 +124,7 @@ class GioService {
   /**
    * Returns root uri of the mount enclosing a given file.
    *
-   * @param {File} gFile
+   * @param {Gio.File} gFile
    */
   getMountUri(gFile) {
     let mount;
@@ -144,7 +146,7 @@ class GioService {
    */
   launch(handler, uris) {
     const gAppInfo = this.Gio.AppInfo.create_from_commandline(
-      handler.commandline,
+      nullthrows(handler.commandline),
       null,
       AppInfoCreateFlags.NONE,
     );
@@ -176,7 +178,7 @@ class GioService {
     };
 
     /**
-     * @param {FileInfo} selfInfo
+     * @param {Gio.FileInfo} selfInfo
      * @param {any} _callback
      */
     const handleSelf = (selfInfo, _callback) => {
@@ -196,7 +198,7 @@ class GioService {
     };
 
     /**
-     * @param {FileInfo} parentInfo
+     * @param {Gio.FileInfo} parentInfo
      * @param {any} _callback
      */
     const handleParent = (parentInfo, _callback) => {
@@ -206,7 +208,7 @@ class GioService {
         parentFile.name = "..";
         parentFile.icon = "go-up";
         parentFile.iconType = "ICON_NAME";
-        parentFile.uri = /** @type {GioFile} */ (parent).get_uri();
+        parentFile.uri = /** @type {Gio.File} */ (parent).get_uri();
         files = files.concat(parentFile);
       }
 
@@ -227,7 +229,7 @@ class GioService {
     };
 
     /**
-     * @param {FileEnumerator} enumerator
+     * @param {Gio.FileEnumerator} enumerator
      * @param {any} _callback
      */
     const handleChildren = (enumerator, _callback) => {
@@ -247,7 +249,7 @@ class GioService {
     };
 
     /**
-     * @param {FileInfo[]} list
+     * @param {Gio.FileInfo[]} list
      * @param {any} _callback
      */
     const handleInfos = (list, _callback) => {
@@ -255,15 +257,16 @@ class GioService {
       _callback(null, files);
     };
 
-    /** @param {FileInfo} gFileInfo */
+    /** @param {Gio.FileInfo} gFileInfo */
     const mapGFileInfoToFile = (gFileInfo) => {
       const mode = gFileInfo.get_attribute_as_string("unix::mode");
       const name = gFileInfo.get_name();
 
-      const icon = gFileInfo.get_icon().to_string();
+      const gIcon = gFileInfo.get_icon();
+      const icon = gIcon ? gIcon.to_string() : undefined;
       const child = dir.get_child(name);
 
-      /** @type {File} */
+      /** @type {schema.File} */
       const file = {
         displayName: gFileInfo.get_display_name(),
         fileType: gFileInfo.get_file_type(),
@@ -282,7 +285,7 @@ class GioService {
 
     waterfall(
       [handleRequest, handleSelf, handleParent, handleChildren, handleInfos],
-      callback,
+      /** @type {any} FIXME */ (callback),
     );
   }
 
@@ -308,8 +311,8 @@ class GioService {
   /**
    * Returns information about file.
    *
-   * @param {File} file
-   * @param {(error?: Error, info?: FileInfo) => void} callback
+   * @param {Gio.File} file
+   * @param {(error?: Error, info?: Gio.FileInfo) => void} callback
    */
   queryInfo(file, callback) {
     GioAsync(

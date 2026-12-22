@@ -1,24 +1,22 @@
-const { Button, StateFlags } = imports.gi.Gtk;
+const { Button, StateFlags } = require("gi://Gtk");
 const { Component } = require("inferno");
-const { assign } = require("lodash");
 
 const { autoBind } = require("./autoBind");
-const { Drag } = require("./Drag");
 const { h } = require("./GtkInferno");
 const { MouseEvent } = require("./MouseEvent");
 
 /**
- * @typedef IProps
+ * @typedef ToggleButtonProps
  * @property {boolean} active
  * @property {any?} [dropCallback]
  * @property {any?} [menuCallback]
  * @property {any?} [pressedCallback]
  *
- * @extends Component<IProps>
+ * @extends Component<ToggleButtonProps>
  */
 class ToggleButton extends Component {
   /**
-   * @param {Partial<Button> & IProps} props
+   * @param {Partial<Button> & ToggleButtonProps} props
    */
   constructor(props) {
     super(props);
@@ -31,6 +29,7 @@ class ToggleButton extends Component {
     autoBind(this, ToggleButton.prototype, __filename);
   }
 
+  /** @override */
   componentDidUpdate() {
     this.resetActive();
   }
@@ -47,7 +46,7 @@ class ToggleButton extends Component {
     this.resetActive();
 
     if (this.props.dropCallback) {
-      new Drag(button).onDrop(this.props.dropCallback);
+      // FIXME GTK4 Drag-and-drop.
     }
 
     if (this.props.menuCallback) {
@@ -59,13 +58,9 @@ class ToggleButton extends Component {
     }
   }
 
+  /** @override */
   render() {
-    return h(
-      Button,
-      assign({}, this.props, {
-        ref: this.ref,
-      }),
-    );
+    return h(Button, { ...this.props, ref: this.ref });
   }
 
   resetActive() {

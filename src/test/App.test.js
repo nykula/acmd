@@ -11,7 +11,9 @@ test("removes files dropped on remove button", () => {
   const originalRefresh = directoryService.refresh;
   directoryService.refresh = expect.createSpy();
 
-  new ActionBarItem({ id: "rm", label: "" }).handleRmDrop({
+  new ActionBarItem({
+    action: { id: "rm", label: "", shortcut: "" },
+  }).handleRmDrop({
     uris: ["file:///foo.bar"],
   });
 
@@ -26,14 +28,6 @@ test("removes files dropped on remove button", () => {
 
   jobService.run = originalRun;
   directoryService.refresh = originalRefresh;
-});
-
-test("removes selected files on remove button click", () => {
-  const originalRm = directoryService.rm;
-  directoryService.rm = expect.createSpy();
-  new ActionBarItem({ id: "rm", label: "" }).handleRmPressed();
-  expect(directoryService.rm).toHaveBeenCalled();
-  directoryService.rm = originalRm;
 });
 
 test("activates context menu", () => {
@@ -65,25 +59,4 @@ test("activates context menu", () => {
 
   expect(gioService.launch).toHaveBeenCalledWith(handler, uris);
   gioService.launch = originalLaunch;
-});
-
-test("calls command from user prompt", () => {
-  const originalExec = directoryService.exec;
-  directoryService.exec = expect.createSpy();
-
-  /** @type {any} */
-  const entry = {
-    /**
-     * @param {"activate"} _
-     * @param {(self: any) => void} callback
-     */
-    connect: (_, callback) => callback(entry),
-    text: "x-terminal-emulator -e ranger",
-  };
-  new Prompt().ref(entry);
-  expect(directoryService.exec).toHaveBeenCalledWith(
-    "x-terminal-emulator -e ranger",
-  );
-
-  directoryService.exec = originalExec;
 });

@@ -1,7 +1,7 @@
-const { DataInputStream, Subprocess, SubprocessFlags } = imports.gi.Gio;
-const { PRIORITY_LOW } = imports.gi.GLib;
-const { noop } = require("lodash");
+const { DataInputStream, Subprocess, SubprocessFlags } = require("gi://Gio");
+const { PRIORITY_LOW } = require("gi://GLib");
 const { action, computed, decorate, observable } = require("mobx");
+const nullthrows = require("nullthrows").default;
 
 const { autoBind } = require("../lib/autoBind");
 const {
@@ -15,9 +15,6 @@ const {
  * Spawns, stops, continues and interrupts subprocesses.
  */
 class JobService {
-  /**
-   * @private
-   */
   get statefulPids() {
     return this.pids.filter((pid) => !!this.jobs[pid]);
   }
@@ -67,7 +64,7 @@ class JobService {
    */
   onJson(subprocess, emit) {
     const stream = new this.DataInputStream({
-      base_stream: subprocess.get_stdout_pipe(),
+      base_stream: nullthrows(subprocess.get_stdout_pipe()),
     });
 
     const read = () => {
@@ -96,10 +93,7 @@ class JobService {
     this.sendSignal(pid, "STOP");
   }
 
-  /**
-   * @private
-   * @param {number} pid
-   */
+  /** @param {number} pid */
   remove(pid) {
     this.pids = this.pids.filter((x) => x !== pid);
     this.jobs[pid] = /** @type {any} */ (undefined);
@@ -110,9 +104,9 @@ class JobService {
    * Spawns a worker. Returns its pid. Calls back on error or success.
    *
    * @param {WorkerProps} props
-   * @param {(error: { message: string } | undefined) => void} callback
+   * @param {(error: { message: string } | undefined) => void} [callback]
    */
-  run(props, callback = noop) {
+  run(props, callback) {
     const subprocess = new this.Subprocess({
       argv: ["gjs", __dirname + "/../../bin/worker.js", JSON.stringify(props)],
       flags: SubprocessFlags.STDOUT_PIPE,
@@ -128,11 +122,12 @@ class JobService {
       } else if (ev.type === "error" || ev.type === "success") {
         this.remove(pid);
       }
-
-      if (ev.type === "error") {
-        callback(ev);
-      } else if (ev.type === "success") {
-        callback(undefined);
+      if (callback) {
+        if (ev.type === "error") {
+          callback(ev);
+        } else if (ev.type === "success") {
+          callback(undefined);
+        }
       }
     });
 
@@ -140,7 +135,6 @@ class JobService {
   }
 
   /**
-   * @private
    * @param {number} pid
    * @param {WorkerProgress} progress
    */
@@ -150,9 +144,7 @@ class JobService {
       return;
     }
 
-    this.jobs = Object.assign({}, this.jobs, {
-      [pid]: progress,
-    });
+    this.jobs = { ...this.jobs, [pid]: progress };
   }
 
   /**
@@ -170,7 +162,6 @@ class JobService {
   }
 
   /**
-   * @private
    * @param {number} pid
    * @param {string} type
    */
@@ -182,9 +173,7 @@ class JobService {
       return;
     }
 
-    this.types = Object.assign({}, this.types, {
-      [pid]: type,
-    });
+    this.types = { ...this.types, [pid]: type };
   }
 }
 decorate(JobService, {

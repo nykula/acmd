@@ -41,8 +41,11 @@ acme-commander
 git clone https://github.com/makepost/acme-commander
 cd acme-commander
 
-# install dependencies (git permission needed for a 2019 version of ts-for-gjs)
-npm i --allow-git=root
+# install dependencies
+npm i
+
+# build GTK typings from GObject introspection
+gjs bin/ts-for-gjs.js
 
 # open gjs with hot reload
 npm start

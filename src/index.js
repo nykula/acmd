@@ -1,14 +1,13 @@
 // Runs the application.
 
-require("ts-for-gjs");
-const GLib = imports.gi.GLib;
+const GLib = require("gi://GLib");
 const {
   Application,
   ApplicationWindow,
   CssProvider,
   STYLE_PROVIDER_PRIORITY_APPLICATION,
   StyleContext,
-} = imports.gi.Gtk;
+} = require("gi://Gtk");
 const { Component, render } = require("inferno");
 const { h } = require("inferno-hyperscript");
 
@@ -23,6 +22,7 @@ class View extends Component {
     this.state = { render: this.props.render };
   }
 
+  /** @override */
   render() {
     return this.state.render();
   }
@@ -77,8 +77,9 @@ application.connect("startup", () => {
 
   directoryService.refresh();
 
-  if (process.env.NODE_ENV === "development" && module.hot) {
-    module.hot.accept("./app/App", () => {
+  /** @type {any} */ const mod = module;
+  if (process.env["NODE_ENV"] === "development" && mod.hot) {
+    mod.hot.accept("./app/App", () => {
       View.instance.setState({ render: require("./app/App").render });
     });
   }

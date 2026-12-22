@@ -1,11 +1,9 @@
-const { ListStore } = imports.gi.Gio;
-const GObject = imports.gi.GObject;
-const Gtk = imports.gi.Gtk;
-const { noop } = require("lodash");
-const { autorun, decorate, observable } = require("mobx");
+const { ListStore } = require("gi://Gio");
+const GObject = require("gi://GObject");
+const Gtk = require("gi://Gtk");
+const { decorate, observable } = require("mobx");
 
 const { autoBind } = require("./autoBind");
-const { MenuItemWithSubmenu } = require("./MenuItemWithSubmenu");
 const { setTimeout } = require("./setTimeout");
 const { Stub } = require("./Stub");
 
@@ -32,81 +30,110 @@ decorate(FileObservableInner, {
   pixbuf: observable,
   size: observable,
 });
+/** @type {any} FIXME */
 const FileObservable = GObject.registerClass(
   { GTypeName: "FileObservable" },
   FileObservableInner,
 );
 exports.FileObservable = FileObservable;
 
-function add(child) {
-  if (this.append) {
-    this.append(child);
-  } else if (this.append_column) {
-    this.append_column(child);
-  } else if (this.set_child) {
-    this.set_child(child);
-  } else {
-    // FIXME: Where, given GTK4, is this still called?
-    this.add(child);
-  }
-}
+class AbstractNode {
+  constructor() {
+    /** @type {((child: any) => void) | undefined} */
+    this.append = undefined;
 
-function getChildren() {
-  const children = [];
-  if (this.get_n_items) {
-    const n = this.get_n_items();
-    for (let i = 0; i < n; i++) {
-      children.push(this.get_item(i));
+    /** @type {((child: any) => void) | undefined} */
+    this.append_column = undefined;
+
+    /** @type {(child: any) => [boolean, number]} */
+    this.find = () => [true, 0];
+
+    /** @type {() => any} */
+    this.get_first_child = () => undefined;
+
+    /** @type {(i: number) => any} */
+    this.get_item = () => undefined;
+
+    /** @type {(() => number) | undefined} */
+    this.get_n_items = undefined;
+
+    /** @type {((child: any, another: any) => void) | undefined} */
+    this.insert = undefined;
+
+    /** @type {(() => void) | undefined} */
+    this.remove_all = undefined;
+
+    /** @type {((i: number) => void) | undefined} */
+    this.remove_column = undefined;
+
+    /** @type {((child: any) => void) | undefined} */
+    this.set_child = undefined;
+  }
+
+  /** @param {any} child */
+  add(child) {
+    if (this.append) {
+      this.append(child);
+    } else if (this.append_column) {
+      this.append_column(child);
+    } else if (this.set_child) {
+      this.set_child(child);
+    }
+  }
+
+  getChildren() {
+    const children = [];
+    if (this.get_n_items) {
+      const n = this.get_n_items();
+      for (let i = 0; i < n; i++) {
+        children.push(this.get_item(i));
+      }
+      return children;
+    }
+    let child = this.get_first_child();
+    while (child) {
+      children.push(child);
+      child = child.get_next_sibling();
     }
     return children;
   }
-  let child = this.get_first_child();
-  while (child) {
-    children.push(child);
-    child = child.get_next_sibling();
+
+  getFirstChild() {
+    const children = AbstractNode.prototype.getChildren.call(this);
+    return children.length ? children[0] : null;
   }
-  return children;
-}
 
-function getFirstChild() {
-  const children = getChildren();
-  return children.length ? children[0] : null;
-}
+  getNextSibling() {
+    const siblings = AbstractNode.prototype.getChildren.call(parent);
+    return siblings[siblings.indexOf(this) + 1] || null;
+  }
 
-function getNextSibling() {
-  const siblings = getChildren.call(parent);
-  return siblings[siblings.indexOf(this) + 1] || null;
+  /** @param {any} child */
+  remove(child) {
+    if (this.remove_column) {
+      this.remove_column(child);
+    } else if (this.insert) {
+      this.remove(this.find(child)[1]);
+    } else {
+      this.remove(child);
+    }
+  }
+
+  removeAllChildren() {
+    if (this.remove_all) {
+      this.remove_all();
+      return;
+    }
+    const children = AbstractNode.prototype.getChildren.call(this);
+    for (let i = children.length - 1; i >= 0; i--) {
+      AbstractNode.prototype.remove.call(this, children[i]);
+    }
+  }
 }
 
 function GtkDom() {
   autoBind(this, GtkDom.prototype, __filename);
-
-  /** @type {{ [key: string]: any }} */
-  this.Gtk = Gtk;
-
   this.window = window;
-}
-
-function remove(child) {
-  if (this.remove_column) {
-    this.remove_column(child);
-  } else if (this.insert) {
-    this.remove(this.find(child)[1]);
-  } else {
-    this.remove(child);
-  }
-}
-
-function removeAllChildren() {
-  const node = this;
-  if (node.remove_all) {
-    node.remove_all();
-    return;
-  }
-  const children = getChildren.call(node);
-  for (let i = children.length - 1; i >= 0; i--) {
-    remove.call(node, children[i]);
-  }
 }
 
 /**
@@ -120,14 +147,14 @@ GtkDom.prototype.domify = function (node) {
    * @param {any} value
    */
   node.setAttribute = function (name, value) {
-    this[name] = value;
+    /** @type {any} */ (this)[name] = value;
   };
 
   /**
    * @param {string} name
    */
   node.removeAttribute = function (name) {
-    this[name] = null;
+    /** @type {any} */ (this)[name] = null;
   };
 
   /**
@@ -135,7 +162,7 @@ GtkDom.prototype.domify = function (node) {
    */
   node.appendChild = function (child) {
     child.parentNode = this;
-    add.call(this, child);
+    AbstractNode.prototype.add.call(this, child);
 
     Object.keys(child)
       .filter((x) => /^on_/.test(x))
@@ -150,14 +177,24 @@ GtkDom.prototype.domify = function (node) {
    */
   node.removeChild = function (child) {
     child.parentNode = null;
-    remove.call(this, child);
+    AbstractNode.prototype.remove.call(this, child);
     return child;
   };
 
   Object.defineProperties(node, {
-    firstChild: { configurable: true, get: getFirstChild },
-    nextSibling: { configurable: true, get: getNextSibling },
-    textContent: { configurable: true, get: noop, set: removeAllChildren },
+    firstChild: {
+      configurable: true,
+      get: AbstractNode.prototype.getFirstChild,
+    },
+    nextSibling: {
+      configurable: true,
+      get: AbstractNode.prototype.getNextSibling,
+    },
+    textContent: {
+      configurable: true,
+      get: () => undefined,
+      set: AbstractNode.prototype.removeAllChildren,
+    },
   });
 
   /**
@@ -166,32 +203,35 @@ GtkDom.prototype.domify = function (node) {
    */
   node.insertBefore = function (newChild, existingChild) {
     if (newChild.parent) {
-      remove.call(newChild.parent, newChild);
+      AbstractNode.prototype.remove.call(newChild.parent, newChild);
     }
 
     newChild.parentNode = this;
 
     if (this.insert) {
-      this.insert(getChildren.call(this).indexOf(existingChild), newChild);
+      this.insert(
+        AbstractNode.prototype.getChildren.call(this).indexOf(existingChild),
+        newChild,
+      );
     } else if (existingChild) {
-      const children = getChildren.call(this);
+      const children = AbstractNode.prototype.getChildren.call(this);
       const position = children.indexOf(existingChild);
 
       for (const x of children) {
-        remove.call(this, x);
+        AbstractNode.prototype.remove.call(this, x);
       }
 
       for (let i = 0; i < position; i++) {
-        add.call(this, children[i]);
+        AbstractNode.prototype.add.call(this, children[i]);
       }
 
-      add.call(this, newChild);
+      AbstractNode.prototype.add.call(this, newChild);
 
       for (let i = position; i < children.length; i++) {
-        add.call(this, children[i]);
+        AbstractNode.prototype.add.call(this, children[i]);
       }
     } else {
-      add.call(this, newChild);
+      AbstractNode.prototype.add.call(this, newChild);
     }
 
     return newChild;
@@ -203,7 +243,7 @@ GtkDom.prototype.domify = function (node) {
    */
   node.replaceChild = function (newChild, oldChild) {
     this.insertBefore(newChild, oldChild);
-    return remove.call(this, oldChild);
+    return AbstractNode.prototype.remove.call(this, oldChild);
   };
 
   /**
@@ -232,7 +272,7 @@ GtkDom.prototype.domify = function (node) {
     const ownValue = getValue(this);
 
     try {
-      children = getChildren
+      children = AbstractNode.prototype.getChildren
         .call(this)
         .map(getValue)
         .filter((/** @type {any} */ x) => x !== ownValue);
@@ -241,7 +281,7 @@ GtkDom.prototype.domify = function (node) {
     }
 
     const result = [
-      ownValue !== undefined ? ownValue : imports.gi.GObject.type_name(node),
+      ownValue !== undefined ? ownValue : GObject.type_name(node),
       children,
     ].filter((x) => x !== undefined);
 
@@ -264,10 +304,6 @@ GtkDom.prototype.createElement = function (tagName) {
     return this.domify(new FileObservable());
   }
 
-  if (tagName === "menu-item-with-submenu") {
-    return new MenuItemWithSubmenu(this.domify(new Gtk.MenuItem()));
-  }
-
   if (tagName === "stub") {
     return new Stub();
   }
@@ -278,13 +314,6 @@ GtkDom.prototype.createElement = function (tagName) {
 
   if (tagName === "combo-box") {
     return new Stub(this.domify(new Gtk.ComboBox()));
-  }
-
-  if (tagName === "icon-view") {
-    // TODO: Resolve setTimeout circular dependency.
-    const { ListGrid } = require("./ListGrid");
-
-    return new ListGrid(this.domify(new Gtk.IconView()));
   }
 
   if (tagName === "list-store") {
@@ -311,7 +340,7 @@ GtkDom.prototype.createTextNode = function (label) {
  * Inits GTK. Sets document, global and navigator globals.
  */
 GtkDom.prototype.require = function () {
-  Gtk.init(null);
+  Gtk.init();
 
   /** @type {any} */
   const window = this.window;

@@ -1,13 +1,12 @@
-import { includeIgnoreFile } from "@eslint/compat";
-import js from "@eslint/js";
-import prettier from "eslint-config-prettier/flat";
-import perfectionist from "eslint-plugin-perfectionist";
-import { defineConfig } from "eslint/config";
-import globals from "globals";
-import { fileURLToPath } from "node:url";
+const { includeIgnoreFile } = require("@eslint/compat");
+const js = require("@eslint/js");
+const prettier = require("eslint-config-prettier/flat");
+const perfectionist = require("eslint-plugin-perfectionist");
+const { defineConfig } = require("eslint/config");
+const globals = require("globals");
 
-export default defineConfig(
-  includeIgnoreFile(fileURLToPath(new URL("./.gitignore", import.meta.url))),
+module.exports = defineConfig(
+  includeIgnoreFile(__dirname + "/.gitignore"),
   js.configs.recommended,
   perfectionist.configs["recommended-natural"],
   prettier,
@@ -20,6 +19,6 @@ export default defineConfig(
         imports: "readonly",
       },
     },
-    rules: { "no-unreachable": "off", "no-unused-vars": "off" },
+    rules: { curly: "error", "no-unreachable": "off", "no-unused-vars": "off" },
   },
 );

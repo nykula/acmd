@@ -1,5 +1,5 @@
-const { BUTTON_SECONDARY } = imports.gi.Gdk;
-const { Button, EventSequenceState, GestureClick } = imports.gi.Gtk;
+const { BUTTON_SECONDARY } = require("gi://Gdk");
+const { Button, EventSequenceState, GestureClick } = require("gi://Gtk");
 
 class MouseEvent {
   /**

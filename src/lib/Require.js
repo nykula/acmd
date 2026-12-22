@@ -1,26 +1,23 @@
-const { File, FileQueryInfoFlags, FileType } = imports.gi.Gio;
+/** @type {import("gi://Gio")} */ const Gio = imports.gi.Gio;
+/** @type {import("gi://GLib")} */ const GLib = imports.gi.GLib;
+
+const fileTypeWorkaround = Gio.file_new_for_uri("file:///");
+
+/** @param {string} path */
+function read(path) {
+  /** @type {any} */
+  const [, contents] = Gio.File.new_for_path(path).load_contents(null);
+  return new TextDecoder("utf-8").decode(contents);
+}
 
 // tslint:disable:no-var-keyword
 var Require = class {
   // tslint:enable:no-var-keyword
-  constructor(
-    Gio = imports.gi.Gio,
-    GLib = imports.gi.GLib,
-    imp = imports,
-    win = window,
-  ) {
-    this.File = Gio.File;
-    this.GLib = GLib;
-    this.imports = imp;
-    this.window = win;
-
-    const keys = Object.getOwnPropertyNames(Require.prototype);
+  constructor() {
     const self = /** @type {{ [key: string]: any }} */ (this);
 
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
+    for (const key of Object.getOwnPropertyNames(Require.prototype)) {
       const val = self[key];
-
       if (key !== "constructor" && typeof val === "function") {
         self[key] = val.bind(self);
       }
@@ -28,16 +25,19 @@ var Require = class {
 
     /**
      * Object where filenames of the modules that have ever been required are keys.
+     * @type {{ [filename: string]: boolean }}
      */
     this.filenames = {};
 
     /**
      * Modules, indexed by filename.
+     * @type {{ [filename: string]: any }}
      */
     this.cache = {};
 
     /**
      * Arrays of required modules, indexed by parent filename.
+     * @type {{ [filename: string]: string[] }}
      */
     this.dependencies = {};
 
@@ -74,6 +74,7 @@ var Require = class {
    */
   accept(dirname, path, callback) {
     const filename = this.resolve(dirname, path);
+    /** @type {{ [filename: string]: string }} */
     let lastContents = {};
     let isVerifyingChange = false;
 
@@ -84,44 +85,36 @@ var Require = class {
 
       isVerifyingChange = true;
 
-      this.GLib.timeout_add(
-        this.GLib.PRIORITY_DEFAULT,
-        this.HMR_TIMEOUT,
-        () => {
-          this.flatten(filename).forEach((filenameToRead) => {
-            if (!isVerifyingChange) {
-              return;
-            }
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, this.HMR_TIMEOUT, () => {
+        this.flatten(filename).forEach((filenameToRead) => {
+          if (!isVerifyingChange) {
+            return;
+          }
 
-            const contents = String(
-              this.GLib.file_get_contents(filenameToRead)[1],
-            );
+          const contents = read(filenameToRead);
 
-            if (lastContents[filenameToRead] !== contents) {
-              lastContents[filenameToRead] = contents;
+          if (lastContents[filenameToRead] !== contents) {
+            lastContents[filenameToRead] = contents;
 
-              this.flatten(filename).forEach((filenameToInvalidate) => {
-                delete this.cache[filenameToInvalidate];
-              });
+            this.flatten(filename).forEach((filenameToInvalidate) => {
+              delete this.cache[filenameToInvalidate];
+            });
 
-              isVerifyingChange = false;
-              callback();
-            }
-          });
+            isVerifyingChange = false;
+            callback();
+          }
+        });
 
-          isVerifyingChange = false;
-          return false;
-        },
-      );
+        isVerifyingChange = false;
+        return false;
+      });
     };
 
     this.flatten(filename).forEach((filenameToRead) => {
-      lastContents[filenameToRead] = String(
-        this.GLib.file_get_contents(filenameToRead)[1],
-      );
+      lastContents[filenameToRead] = read(filenameToRead);
     });
 
-    this.GLib.timeout_add(this.GLib.PRIORITY_DEFAULT, this.HMR_INTERVAL, () => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, this.HMR_INTERVAL, () => {
       if (isVerifyingChange) {
         return true;
       }
@@ -131,7 +124,7 @@ var Require = class {
           return;
         }
 
-        const contents = String(this.GLib.file_get_contents(filenameToRead)[1]);
+        const contents = read(filenameToRead);
 
         if (lastContents[filenameToRead] !== contents) {
           handleChanged();
@@ -142,12 +135,12 @@ var Require = class {
     });
   }
 
-  /**
-   * @param {File} gFile
-   */
+  /** @param {typeof fileTypeWorkaround} gFile */
   dirname(gFile) {
-    const parent = /** @type {File} */ (gFile.get_parent());
-    return parent.get_path();
+    const parent = /** @type {typeof fileTypeWorkaround} */ (
+      /** @type {any} */ (gFile.get_parent())
+    );
+    return String(parent.get_path());
   }
 
   /**
@@ -162,7 +155,7 @@ var Require = class {
 
     while (!same) {
       nextResult = result
-        .reduce((prev, x) => prev.concat(this.dependencies[x]), result)
+        .reduce((prev, x) => prev.concat(this.dependencies[x] || []), result)
         .filter((x, i, a) => a.indexOf(x) === i);
 
       same = result.length === nextResult.length;
@@ -177,7 +170,7 @@ var Require = class {
    */
   getEnv() {
     /** @type {string[]} */
-    const pairs = this.GLib.get_environ();
+    const pairs = GLib.get_environ();
 
     /** @type {{ [name: string]: string }} */
     const env = {};
@@ -197,9 +190,9 @@ var Require = class {
    * @param {string} path
    */
   getOrCreate(path) {
-    const gFile = this.File.new_for_path(path);
+    const gFile = Gio.File.new_for_path(path);
     const dirname = this.dirname(gFile);
-    const filename = gFile.get_path();
+    const filename = String(gFile.get_path());
 
     const module =
       this.cache[filename] ||
@@ -222,7 +215,7 @@ var Require = class {
    * @param {string} X
    */
   IS_FILE(X) {
-    const gFile = this.File.new_for_path(X);
+    const gFile = Gio.File.new_for_path(X);
 
     if (!gFile.query_exists(null)) {
       return false;
@@ -230,11 +223,11 @@ var Require = class {
 
     const gFileInfo = gFile.query_info(
       "standard::type",
-      FileQueryInfoFlags.NONE,
+      Gio.FileQueryInfoFlags.NONE,
       null,
     );
 
-    return gFileInfo.get_file_type() === FileType.REGULAR;
+    return gFileInfo.get_file_type() === Gio.FileType.REGULAR;
   }
 
   /**
@@ -242,7 +235,7 @@ var Require = class {
    * @param {string} Y
    */
   JOIN(X, Y) {
-    return this.File.new_for_path(X).resolve_relative_path(Y).get_path();
+    return String(Gio.File.new_for_path(X).resolve_relative_path(Y).get_path());
   }
 
   /**
@@ -250,9 +243,7 @@ var Require = class {
    */
   LOAD_AS_DIRECTORY(X) {
     if (this.IS_FILE(this.JOIN(X, "package.json"))) {
-      const contents = String(
-        this.GLib.file_get_contents(this.JOIN(X, "package.json"))[1],
-      );
+      const contents = read(this.JOIN(X, "package.json"));
       const M = this.JOIN(X, JSON.parse(contents).main);
       const result = this.LOAD_AS_FILE(M) || this.LOAD_INDEX(M);
 
@@ -279,6 +270,8 @@ var Require = class {
     if (this.IS_FILE(`${X}.json`)) {
       return `${X}.json`;
     }
+
+    return;
   }
 
   /**
@@ -292,6 +285,8 @@ var Require = class {
     if (this.IS_FILE(this.JOIN(X, "index.json"))) {
       return this.JOIN(X, "index.json");
     }
+
+    return;
   }
 
   /**
@@ -310,6 +305,8 @@ var Require = class {
         return result;
       }
     }
+
+    throw new Error();
   }
 
   /**
@@ -343,10 +340,7 @@ var Require = class {
    * console. Just enough to use some CommonJS from npm.
    */
   require() {
-    /** @type {any} */
-    const window = this.window;
-
-    window.process = { env: this.getEnv() };
+    /** @type {any} */ (window).process = { env: this.getEnv() };
 
     Object.defineProperty(window, "__filename", {
       /**
@@ -354,7 +348,7 @@ var Require = class {
        */
       get: () => {
         const path = String(new Error().stack).replace(this.RE, "$1");
-        return this.File.new_for_path(path).get_path();
+        return Gio.File.new_for_path(path).get_path();
       },
     });
 
@@ -364,9 +358,10 @@ var Require = class {
        */
       get: () => {
         const path = String(new Error().stack).replace(this.RE, "$1");
-        return this.File.new_for_path(path)
-          .get_path()
-          .replace(/.[^/]+$/, "");
+        return String(Gio.File.new_for_path(path).get_path()).replace(
+          /.[^/]+$/,
+          "",
+        );
       },
     });
 
@@ -402,11 +397,13 @@ var Require = class {
        */
       get: () => {
         const dirname = String(new Error().stack).replace(this.RE, "$1");
-        const gFile = this.File.new_for_path(dirname);
-        const parentFilename = gFile.get_path();
+        const gFile = Gio.File.new_for_path(dirname);
+        const parentFilename = String(gFile.get_path());
         const require = this.requireModule.bind(null, parentFilename);
-        require.cache = this.cache;
-        require.resolve = this.resolve.bind(null, this.dirname(gFile));
+        Object.assign(require, {
+          cache: this.cache,
+          resolve: this.resolve.bind(null, this.dirname(gFile)),
+        });
         return require;
       },
     });
@@ -469,19 +466,21 @@ var Require = class {
    * @param {string} path
    */
   requireClosure(parentFilename, path) {
-    const dirname = this.dirname(this.File.new_for_path(parentFilename));
+    const dirname = this.dirname(Gio.File.new_for_path(parentFilename));
     const filename = this.resolve(dirname, path);
 
     if (this.cache[filename]) {
       return this.cache[filename].exports;
     }
 
-    let contents = String(this.GLib.file_get_contents(filename)[1]);
+    let contents = read(filename);
     const module = this.getOrCreate(filename);
 
     const require = this.requireModule.bind(null, filename);
-    require.cache = this.cache;
-    require.resolve = this.resolve.bind(null, dirname);
+    Object.assign(require, {
+      cache: this.cache,
+      resolve: this.resolve.bind(null, dirname),
+    });
 
     if (contents.indexOf("//# sourceURL=") === -1) {
       contents += `\n//# sourceURL=${filename}`;
@@ -512,7 +511,12 @@ var Require = class {
    * @param {string} path
    */
   requireModule(parentFilename, path) {
-    const dirname = this.dirname(this.File.new_for_path(parentFilename));
+    const gi = /gi:\/\/(.+)/.exec(path);
+    if (gi && gi[1]) {
+      return imports.gi[gi[1]];
+    }
+
+    const dirname = this.dirname(Gio.File.new_for_path(parentFilename));
     const filename = this.resolve(dirname, path);
 
     if (this.cache[filename]) {
@@ -529,16 +533,13 @@ var Require = class {
       return this.requireClosure(parentFilename, path);
     }
 
-    if (this.GLib.getenv("NODE_ENV") === "production" && this.Fun) {
+    if (GLib.getenv("NODE_ENV") === "production" && this.Fun) {
       // Faster than importing dirs.
       return this.requireClosure(parentFilename, path);
     }
 
     const parts = filename
-      .replace(
-        this.imports.searchPath[this.imports.searchPath.length - 1] + "/",
-        "",
-      )
+      .replace(imports.searchPath[imports.searchPath.length - 1] + "/", "")
       .replace(/\.js$/, "")
       .split("/");
 
@@ -547,7 +548,7 @@ var Require = class {
     }
 
     const module = this.getOrCreate(filename);
-    let current = this.imports;
+    /** @type {any} */ let current = imports;
     parts.forEach((x) => {
       current = current[x];
     });
@@ -594,7 +595,8 @@ function memoize(fun, _) {
     };
   }
 
-  return (/** @type {any} */ arg1, /** @type {any} */ arg2) => {
+  /** @type {any} */
+  const memoized = (/** @type {any} */ arg1, /** @type {any} */ arg2) => {
     if (cache[arg1] && arg2 in cache[arg1]) {
       return cache[arg1][arg2];
     }
@@ -609,4 +611,6 @@ function memoize(fun, _) {
 
     return result;
   };
+
+  return /** @type {typeof fun} */ (memoized);
 }

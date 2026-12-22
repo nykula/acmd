@@ -16,8 +16,7 @@ exports.File = File;
 
 class FileHandler {
   constructor() {
-    this.commandline = "";
-
+    /** @type {string | null} */ this.commandline = "";
     this.displayName = "";
 
     /** @type {string | null} */

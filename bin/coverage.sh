@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # Runs tests and writes an HTML coverage report.
 
 dir="$(realpath "$(dirname "$0")/..")"

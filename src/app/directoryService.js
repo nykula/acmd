@@ -1,9 +1,6 @@
-const { Event, Gravity, Rectangle } = imports.gi.Gdk;
-const { AppInfo, File, FileType } = imports.gi.Gio;
-const GLib = imports.gi.GLib;
-const Gtk = imports.gi.Gtk;
-const { Button, MenuButton, Window } = Gtk;
-const { noop, orderBy } = require("lodash");
+const { AppInfo, File, FileType } = require("gi://Gio");
+const GLib = require("gi://GLib");
+const Gtk = require("gi://Gtk");
 const {
   action,
   decorate,
@@ -13,7 +10,6 @@ const {
   runInAction,
 } = require("mobx");
 const nullthrows = require("nullthrows").default;
-const { uniqBy } = require("lodash");
 
 const { autoBind } = require("../lib/autoBind");
 const { Fun } = require("../lib/Fun");
@@ -103,7 +99,7 @@ class DirectoryService {
 
     this.shouldShowHidSys = false;
 
-    /** @type {Window | undefined} */
+    /** @type {Gtk.Window | undefined} */
     this.window = undefined;
 
     autoBind(this, DirectoryService.prototype, __filename);
@@ -111,19 +107,22 @@ class DirectoryService {
     reaction(
       () => [
         this.getActiveTabId(),
-        this.getActiveTab().search,
+        this.getActiveTab()?.search,
         this.getVisibleTabFiles(this.getActiveTabId()),
       ],
       ([tabId, search, visibleFiles]) => {
         if (search) {
-          const index = visibleFiles.findIndex(({ name }) =>
-            GLib.pattern_match_simple(
-              search.toLowerCase() + "*",
-              name.toLowerCase(),
-            ),
-          );
+          const index =
+            /** @type {ReturnType<typeof this.getVisibleTabFiles>} */ (
+              visibleFiles
+            ).findIndex(({ name }) =>
+              GLib.pattern_match_simple(
+                String(search).toLowerCase() + "*",
+                name.toLowerCase(),
+              ),
+            );
           if (index != -1) {
-            this.tabs[tabId].cursor = index;
+            nullthrows(this.tabs[Number(tabId)]).cursor = index;
           }
         }
       },
@@ -131,17 +130,23 @@ class DirectoryService {
 
     reaction(
       () => this.getSelectedUris()[0],
-      () => {
-        this.getHandlers(this.getSelectedUris()[0], (error, result) => {
-          if (!result) {
-            dialogService.alert(String(error));
-            return;
-          }
-          const { handlers } = result;
-          this.setHandlers(result.handlers);
-        });
+      (uri) => {
+        if (uri) {
+          this.getHandlers(uri, (error, result) => {
+            if (!result) {
+              dialogService.alert(String(error));
+              return;
+            }
+            this.setHandlers(result.handlers);
+          });
+        }
       },
     );
+  }
+
+  /** @param {string} name */
+  action(name) {
+    return /** @type {any} */ (this)[name];
   }
 
   /**
@@ -181,10 +186,16 @@ class DirectoryService {
    * Creates tab in active panel.
    */
   createTab() {
-    const tabId = this.getNextTabId();
-    const panel = this.panels[this.activePanelId];
+    const tabId =
+      Math.max(
+        ...nullthrows(this.panels[0]).tabIds.concat(
+          nullthrows(this.panels[1]).tabIds,
+        ),
+      ) + 1;
+    const panel = nullthrows(this.panels[this.activePanelId]);
     const { cursor, files, location, sortedBy } = this.getActiveTab();
 
+    /** @type {typeof this.tabs} */
     const tabs = {};
     tabs[tabId] = {
       cursor,
@@ -216,7 +227,7 @@ class DirectoryService {
 
   /** Deselects all files. */
   deselectAll() {
-    this.tabs[this.getActiveTabId()].selected.splice(0);
+    this.getActiveTab().selected.splice(0);
   }
 
   /** Deselects files, prompting for name pattern. */
@@ -224,10 +235,14 @@ class DirectoryService {
     dialogService.prompt("Pattern:", "", (pattern) => {
       if (pattern) {
         const tabId = this.getActiveTabId();
-        const tab = this.tabs[tabId];
+        const tab = nullthrows(this.tabs[tabId]);
         const visibleFiles = this.getVisibleTabFiles(tabId);
         tab.selected = tab.selected.filter(
-          (i) => !GLib.pattern_match_simple(pattern, visibleFiles[i].name),
+          (i) =>
+            !GLib.pattern_match_simple(
+              pattern,
+              nullthrows(visibleFiles[i]).name,
+            ),
         );
       }
     });
@@ -235,14 +250,14 @@ class DirectoryService {
 
   /** Opens file in terminal, with EDITOR environment variable. */
   edit() {
-    const editor = this.env.EDITOR;
+    const editor = this.env["EDITOR"];
 
     if (!editor) {
       dialogService.alert(`You have to define EDITOR environment variable.`);
       return;
     }
 
-    const file = this.getCursor();
+    const file = nullthrows(this.getCursor());
     const match = /^file:\/\/(.+)/.exec(file.uri);
 
     if (!match) {
@@ -250,7 +265,7 @@ class DirectoryService {
       return;
     }
 
-    this.terminal(["-e", editor, GioUri.unescape(match[1])]);
+    this.terminal(["-e", editor, GioUri.unescape(nullthrows(match[1]))]);
   }
 
   /**
@@ -298,8 +313,7 @@ class DirectoryService {
   }
 
   exit() {
-    const window = /** @type {Window} */ (this.window);
-    window.destroy();
+    nullthrows(this.window).destroy();
   }
 
   /** Joins URIs in a single string, for display in a dialog. */
@@ -332,7 +346,7 @@ class DirectoryService {
    * @param {number=} panelId
    */
   getActiveTab(panelId) {
-    return this.tabs[this.getActiveTabId(panelId)];
+    return nullthrows(this.tabs[this.getActiveTabId(panelId)]);
   }
 
   /**
@@ -344,8 +358,7 @@ class DirectoryService {
     if (typeof panelId !== "number") {
       panelId = this.activePanelId;
     }
-
-    return this.panels[panelId].activeTabId;
+    return nullthrows(this.panels[panelId]).activeTabId;
   }
 
   /**
@@ -365,31 +378,31 @@ class DirectoryService {
   }
 
   getCursor() {
-    const tabId = this.getActiveTabId();
-    return this.getVisibleTabFiles(tabId)[this.tabs[tabId].cursor];
+    return this.getVisibleTabFiles(this.getActiveTabId())[
+      this.getActiveTab().cursor
+    ];
   }
 
   /**
    * Gets content type of a given file, and apps that can open it.
    *
    * @param {string} uri
-   * @param {(error?: Error, result?: { contentType: string, handlers: schema.FileHandler[] }) => void} callback
+   * @param {(error?: Error, result?: { contentType: string | null, handlers: schema.FileHandler[] }) => void} callback
    */
   getHandlers(uri, callback) {
-    const file = this.File.new_for_uri(uri);
-
-    gioService.queryInfo(file, (error, info) => {
+    gioService.queryInfo(this.File.new_for_uri(uri), (error, info) => {
       if (!info) {
         callback(error);
         return;
       }
 
       const contentType = info.get_content_type();
-
-      /** @type {AppInfo[]} */
-      const apps = this.AppInfo.get_all_for_type(contentType);
-
-      const def = this.AppInfo.get_default_for_type(contentType, false);
+      const apps = contentType
+        ? this.AppInfo.get_all_for_type(contentType)
+        : [];
+      const def = contentType
+        ? this.AppInfo.get_default_for_type(contentType, false)
+        : null;
       if (def) {
         apps.unshift(def);
       }
@@ -403,23 +416,16 @@ class DirectoryService {
         };
       });
 
-      handlers = uniqBy(handlers, (x) => x.commandline);
+      handlers = handlers.filter(
+        (x, i, xs) =>
+          !xs.slice(0, i).some((y) => (y.commandline = x.commandline)),
+      );
 
       callback(undefined, {
         contentType,
         handlers,
       });
     });
-  }
-
-  /**
-   * Returns an id not assigned to any existing tab.
-   *
-   * @private
-   */
-  getNextTabId() {
-    const ids = this.panels[0].tabIds.concat(this.panels[1].tabIds);
-    return Math.max.apply(null, ids) + 1;
   }
 
   /**
@@ -447,7 +453,7 @@ class DirectoryService {
     const files = this.getSelected();
     const dest =
       files.length === 1
-        ? gFile.get_child(files[0].name).get_uri()
+        ? gFile.get_child(nullthrows(files[0]).name).get_uri()
         : gFile.get_uri();
 
     return {
@@ -460,13 +466,13 @@ class DirectoryService {
   /** Returns selected files in active tab, or cursor file as fallback. */
   getSelected() {
     const activeTabId = this.getActiveTabId();
-    const { cursor, selected } = this.tabs[activeTabId];
+    const { cursor, selected } = this.getActiveTab();
     let files = this.getVisibleTabFiles(activeTabId);
 
     if (selected.length) {
-      files = selected.map((index) => files[index]);
+      files = selected.map((index) => nullthrows(files[index]));
     } else if (files.length > cursor) {
-      files = [files[cursor]];
+      files = [nullthrows(files[cursor])];
     }
 
     files = files.filter((x) => x.name !== "..");
@@ -481,7 +487,7 @@ class DirectoryService {
 
   /** @param {number} tabId */
   getVisibleTabFiles(tabId) {
-    const { files } = this.tabs[tabId];
+    const { files } = nullthrows(this.tabs[tabId]);
     if (this.shouldShowHidSys) {
       return files.filter((file) => file.name !== ".");
     }
@@ -495,26 +501,22 @@ class DirectoryService {
    * @param {number} delta
    */
   go(tabId, delta) {
-    const panelId = this.tabPanel(tabId);
-    const panel = this.panels[panelId];
-
-    if (panel.now + delta >= panel.history.length) {
-      return;
+    const panel = nullthrows(this.tabPanel(tabId));
+    if (panel.now + delta < panel.history.length) {
+      this.lsTab(tabId, nullthrows(panel.history[panel.now + delta]), () => {
+        panel.now = panel.now + delta;
+      });
     }
-
-    this.lsTab(tabId, panel.history[panel.now + delta], () => {
-      panel.now = panel.now + delta;
-    });
   }
 
   /** Deselects selected files, and selects non-selected files. */
   invert() {
     const tabId = this.getActiveTabId();
-    const tab = this.tabs[tabId];
+    const tab = this.getActiveTab();
     const files = this.getVisibleTabFiles(tabId);
     tab.selected = files
       .map((_, i) => i)
-      .filter((i) => files[i].name != "..")
+      .filter((i) => nullthrows(files[i]).name != "..")
       .filter((i) => tab.selected.indexOf(i) === -1);
   }
 
@@ -538,7 +540,7 @@ class DirectoryService {
     }
 
     const tabId = this.getActiveTabId(panelId);
-    const { location } = this.tabs[tabId];
+    const { location } = this.getActiveTab(panelId);
     const nextLocation = File.new_for_uri(location).get_parent();
 
     this.ls(nextLocation ? nextLocation.get_uri() : "file:///", tabId);
@@ -582,8 +584,8 @@ class DirectoryService {
 
     this.lsTab(ensuredTabId, uri, (error) => {
       if (error) {
-        alert(error.message, () => {
-          if (this.tabs[ensuredTabId].location !== "file:///") {
+        dialogService.alert(error.message, () => {
+          if (nullthrows(this.tabs[ensuredTabId]).location !== "file:///") {
             this.ls("file:///", tabId);
           }
         });
@@ -598,24 +600,28 @@ class DirectoryService {
   /**
    * @param {number} tabId
    * @param {string} uri
-   * @param {(error?: Error) => void} callback
+   * @param {(error?: Error) => void} [callback]
    */
-  lsTab(tabId, uri, callback = noop) {
+  lsTab(tabId, uri, callback) {
     gioService.ls(uri, (error, files) => {
       if (!files) {
-        callback(error);
+        if (callback) {
+          callback(error);
+        }
         return;
       }
       runInAction(() => {
         this.setTab({ files, id: tabId, location: uri });
-        callback();
+        if (callback) {
+          callback();
+        }
       });
     });
   }
 
   /** Shows file actions and progress of active workers. */
   menu() {
-    /** @type {MenuButton} */ (refService.get("toolbarJobs")).popup();
+    /** @type {Gtk.MenuButton} */ (refService.get("toolbarJobs")).popup();
   }
 
   /**
@@ -667,7 +673,7 @@ class DirectoryService {
    * is active.
    */
   nextTab() {
-    const { activeTabId, tabIds } = this.panels[this.activePanelId];
+    const { activeTabId, tabIds } = nullthrows(this.panels[this.activePanelId]);
 
     let index = tabIds.indexOf(activeTabId) + 1;
 
@@ -675,11 +681,11 @@ class DirectoryService {
       index = 0;
     }
 
-    this.setActiveTab(tabIds[index]);
+    this.setActiveTab(nullthrows(tabIds[index]));
   }
 
   open() {
-    const { fileType, name, uri } = this.getCursor();
+    const { fileType, name, uri } = nullthrows(this.getCursor());
 
     if (name === "..") {
       this.levelUp();
@@ -704,7 +710,7 @@ class DirectoryService {
         return;
       }
 
-      gioService.launch(handlers[0], [uri]);
+      gioService.launch(nullthrows(handlers[0]), [uri]);
     });
   }
 
@@ -769,7 +775,7 @@ class DirectoryService {
    * is active.
    */
   prevTab() {
-    const { activeTabId, tabIds } = this.panels[this.activePanelId];
+    const { activeTabId, tabIds } = nullthrows(this.panels[this.activePanelId]);
 
     let index = tabIds.indexOf(activeTabId) - 1;
 
@@ -777,7 +783,7 @@ class DirectoryService {
       index = tabIds.length - 1;
     }
 
-    this.setActiveTab(tabIds[index]);
+    this.setActiveTab(nullthrows(tabIds[index]));
   }
 
   /**
@@ -787,8 +793,7 @@ class DirectoryService {
    */
   pushLocation(props) {
     const { tabId, uri } = props;
-    const panelId = this.tabPanel(tabId);
-    const panel = this.panels[panelId];
+    const panel = nullthrows(this.tabPanel(tabId));
     panel.history = panel.history.slice(0, panel.now + 1).concat(uri);
     panel.now = panel.now + 1;
   }
@@ -807,11 +812,11 @@ class DirectoryService {
       return;
     }
 
-    const panel0TabId = this.panels[0].activeTabId;
-    const panel1TabId = this.panels[1].activeTabId;
+    const panel0TabId = nullthrows(this.panels[0]).activeTabId;
+    const panel1TabId = nullthrows(this.panels[1]).activeTabId;
 
-    this.lsTab(panel0TabId, this.tabs[panel0TabId].location);
-    this.lsTab(panel1TabId, this.tabs[panel1TabId].location);
+    this.lsTab(panel0TabId, nullthrows(this.tabs[panel0TabId]).location);
+    this.lsTab(panel1TabId, nullthrows(this.tabs[panel1TabId]).location);
     placeService.refresh();
   }
 
@@ -825,7 +830,7 @@ class DirectoryService {
       tabId = this.getActiveTabId();
     }
 
-    const panel = this.panels[this.tabPanel(tabId)];
+    const panel = nullthrows(this.tabPanel(tabId));
     let { activeTabId, tabIds } = panel;
 
     if (tabIds.length === 1) {
@@ -838,7 +843,7 @@ class DirectoryService {
     if (activeTabId === tabId) {
       tabIds = panel.tabIds;
       index = Math.min(index, tabIds.length - 1);
-      panel.activeTabId = tabIds[index];
+      panel.activeTabId = nullthrows(tabIds[index]);
     }
   }
 
@@ -872,15 +877,15 @@ class DirectoryService {
     );
   }
 
-  /**
-   * @param {number} panelId
-   */
+  /** @param {number} panelId */
   root(panelId) {
-    const tabId = this.getActiveTabId(panelId);
-    const { location } = this.getActiveTab(panelId);
-    const { rootUri } = placeService.getActive(location);
-
-    this.ls(/** @type {string} */ (rootUri), tabId);
+    this.ls(
+      nullthrows(
+        nullthrows(placeService.getActive(this.getActiveTab(panelId).location))
+          .rootUri,
+      ),
+      this.getActiveTabId(panelId),
+    );
   }
 
   /**
@@ -895,9 +900,9 @@ class DirectoryService {
   selectAll() {
     const tabId = this.getActiveTabId();
     const files = this.getVisibleTabFiles(tabId);
-    this.tabs[tabId].selected = files
+    nullthrows(this.tabs[tabId]).selected = files
       .map((_, i) => i)
-      .filter((i) => files[i].name != "..");
+      .filter((i) => nullthrows(files[i]).name != "..");
   }
 
   /**
@@ -905,8 +910,8 @@ class DirectoryService {
    * opposite panel.
    */
   selectDiff() {
-    const id = this.panels[0].activeTabId;
-    const id1 = this.panels[1].activeTabId;
+    const id = nullthrows(this.panels[0]).activeTabId;
+    const id1 = nullthrows(this.panels[1]).activeTabId;
     const files = this.getVisibleTabFiles(id);
     const files1 = this.getVisibleTabFiles(id1);
     /** @type {number[]} */
@@ -914,17 +919,17 @@ class DirectoryService {
     /** @type {number[]} */
     const selected0 = [];
     for (let i = 0; i < files.length; i++) {
-      if (hasDiff(files[i], files1)) {
+      if (hasDiff(nullthrows(files[i]), files1)) {
         selected.push(i);
       }
     }
     for (let i = 0; i < files1.length; i++) {
-      if (hasDiff(files1[i], files)) {
+      if (hasDiff(nullthrows(files1[i]), files)) {
         selected0.push(i);
       }
     }
-    this.tabs[id].selected = selected;
-    this.tabs[id1].selected = selected0;
+    nullthrows(this.tabs[id]).selected = selected;
+    nullthrows(this.tabs[id1]).selected = selected0;
   }
 
   /**
@@ -941,7 +946,7 @@ class DirectoryService {
     dialogService.prompt("Pattern:", "", (pattern) => {
       if (pattern) {
         const tabId = this.getActiveTabId();
-        const tab = this.tabs[tabId];
+        const tab = this.getActiveTab();
         const files = this.getVisibleTabFiles(tabId);
         tab.selected = files
           .map((file, i) =>
@@ -949,7 +954,7 @@ class DirectoryService {
               ? i
               : tab.selected.indexOf(i),
           )
-          .filter((i) => i !== -1 && files[i].name != "..");
+          .filter((i) => i !== -1 && nullthrows(files[i]).name != "..");
       }
     });
   }
@@ -969,7 +974,7 @@ class DirectoryService {
    * @param {number} tabId
    */
   setActiveTab(tabId) {
-    this.panels[this.tabPanel(tabId)].activeTabId = tabId;
+    nullthrows(this.tabPanel(tabId)).activeTabId = tabId;
   }
 
   /** @param {schema.FileHandler[]} handlers */
@@ -979,15 +984,17 @@ class DirectoryService {
 
   /** @param {{ files: any[], id: number, location: string }} props */
   setTab(props) {
-    const tab = this.tabs[props.id];
+    const tab = nullthrows(this.tabs[props.id]);
     let visibleFiles = this.getVisibleTabFiles(props.id);
 
     const cursorUri =
       visibleFiles.length > tab.cursor
-        ? visibleFiles[tab.cursor].uri
+        ? nullthrows(visibleFiles[tab.cursor]).uri
         : undefined;
 
-    const selectedUris = tab.selected.map((i) => visibleFiles[i].uri);
+    const selectedUris = tab.selected.map(
+      (i) => nullthrows(visibleFiles[i]).uri,
+    );
 
     tab.files = observable.array(sortFiles(tab.sortedBy, props.files), {
       deep: false,
@@ -1007,7 +1014,7 @@ class DirectoryService {
     const selected = [];
 
     for (let i = 0; i < visibleFiles.length; i++) {
-      if (selectedUris.indexOf(visibleFiles[i].uri) !== -1) {
+      if (selectedUris.indexOf(nullthrows(visibleFiles[i]).uri) !== -1) {
         selected.push(i);
       }
     }
@@ -1023,8 +1030,8 @@ class DirectoryService {
 
   /** @param {{ by: string, id: number }} props */
   sorted(props) {
-    const tabId = this.panels[props.id].activeTabId;
-    const tab = this.tabs[tabId];
+    const tabId = nullthrows(this.panels[props.id]).activeTabId;
+    const tab = nullthrows(this.tabs[tabId]);
     const { by } = props;
     tab.sortedBy = tab.sortedBy === by ? `-${by}` : by;
     this.setTab({ files: tab.files, id: tabId, location: tab.location });
@@ -1034,11 +1041,11 @@ class DirectoryService {
    * Opens source location in destination panel, and vice versa.
    */
   swap() {
-    const panel0TabId = this.panels[0].activeTabId;
-    const panel1TabId = this.panels[1].activeTabId;
+    const panel0TabId = nullthrows(this.panels[0]).activeTabId;
+    const panel1TabId = nullthrows(this.panels[1]).activeTabId;
 
-    const { location } = this.tabs[panel0TabId];
-    const location1 = this.tabs[panel1TabId].location;
+    const { location } = nullthrows(this.tabs[panel0TabId]);
+    const { location: location1 } = nullthrows(this.tabs[panel1TabId]);
 
     this.lsTab(panel0TabId, location1);
     this.lsTab(panel1TabId, location);
@@ -1050,7 +1057,9 @@ class DirectoryService {
    * @param {number} tabId
    */
   tabPanel(tabId) {
-    return this.panels[0].tabIds.indexOf(tabId) > -1 ? 0 : 1;
+    return this.panels[
+      nullthrows(this.panels[0]).tabIds.indexOf(tabId) > -1 ? 0 : 1
+    ];
   }
 
   /**
@@ -1110,14 +1119,14 @@ class DirectoryService {
 
   /** Opens file in terminal, with PAGER environment variable. */
   view() {
-    const pager = this.env.PAGER;
+    const pager = this.env["PAGER"];
 
     if (!pager) {
       dialogService.alert(`You have to define PAGER environment variable.`);
       return;
     }
 
-    const file = this.getCursor();
+    const file = nullthrows(this.getCursor());
     const match = /^file:\/\/(.+)/.exec(file.uri);
 
     if (!match) {
@@ -1125,7 +1134,7 @@ class DirectoryService {
       return;
     }
 
-    this.terminal(["-e", pager, GioUri.unescape(match[1])]);
+    this.terminal(["-e", pager, GioUri.unescape(nullthrows(match[1]))]);
   }
 }
 
@@ -1153,6 +1162,34 @@ function hasDiff(file, files1) {
 }
 
 /**
+ * @template T
+ * @param {T[]} xs
+ * @param {(string | ((x: T) => (boolean | number | string)))[]} maps
+ * @param {string[]} orders
+ */
+function orderBy(xs, maps, orders) {
+  xs = xs.slice();
+  maps.reverse();
+  orders.reverse();
+  for (const map of maps) {
+    const order = orders.shift();
+    const mapped = new Map();
+    for (const x of xs) {
+      mapped.set(
+        x,
+        typeof map == "string" ? /** @type {any} */ (x)[map] : map(x),
+      );
+    }
+    xs.sort((x, y) => {
+      /** @type {any} */ const a = mapped.get(x);
+      /** @type {any} */ const b = mapped.get(y);
+      return (a > b ? 1 : a < b ? -1 : 0) * (order == "desc" ? -1 : 1);
+    });
+  }
+  return xs;
+}
+
+/**
  * @param {string} by
  * @param {schema.File[]} files
  */
@@ -1167,7 +1204,7 @@ function sortFiles(by, files) {
           (x) => {
             const matches = /^(.+)\.(.*?)$/.exec(x.name);
             return matches && x.fileType !== FileType.DIRECTORY
-              ? matches[2].toLowerCase()
+              ? nullthrows(matches[2]).toLowerCase()
               : "";
           },
           (x) => x.name.toLowerCase(),
@@ -1219,7 +1256,7 @@ function sortFiles(by, files) {
           (x) => {
             const matches = /^(.+)\.(.*?)$/.exec(x.name);
             return matches && x.fileType !== FileType.DIRECTORY
-              ? matches[2].toLowerCase()
+              ? nullthrows(matches[2]).toLowerCase()
               : "";
           },
           (x) => x.name.toLowerCase(),

@@ -1,7 +1,8 @@
 const hyperscript = require("inferno-hyperscript").h;
 
 /**
- * @see ./GtkInferno.d.ts
+ * See ./GtkInferno.d.ts
+ *
  * @param {any} component
  * @param {any=} props
  * @param {any=} children

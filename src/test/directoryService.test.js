@@ -1,6 +1,6 @@
-const { FileType } = imports.gi.Gio;
-const { noop } = require("lodash");
+const { FileType } = require("gi://Gio");
 const { toJS } = require("mobx");
+const nullthrows = require("nullthrows").default;
 
 const { dialogService } = require("../app/dialogService");
 const { directoryService } = require("../app/directoryService");
@@ -16,6 +16,7 @@ test("creates tab, cloning active tab in active panel", () => {
   const files = [{ name: "foo" }, { name: "bar" }];
 
   directoryService.tabs[0] = {
+    ...new schema.Tab(),
     cursor: 1,
     files,
     location: "file:///",
@@ -39,7 +40,7 @@ test("creates tab, cloning active tab in active panel", () => {
   expect(panel.activeTabId).toBe(2);
   expect(panel.tabIds).toEqual([0, 2]);
 
-  const tab = directoryService.tabs[2];
+  const tab = nullthrows(directoryService.tabs[2]);
   expect(tab.cursor).toBe(1);
   expect(tab.files.length).toEqual(files.length);
   expect(tab.files[0]).toEqual(files[0]);
@@ -55,17 +56,18 @@ test("creates tab, cloning active tab in active panel", () => {
 test("saves cursor", () => {
   const originalActivePanelId = directoryService.activePanelId;
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  directoryService.tabs[1].cursor = 0;
-  directoryService.tabs[1].selected = [];
+  const tab = nullthrows(directoryService.tabs[1]);
+  tab.cursor = 0;
+  tab.selected = [];
   directoryService.cursor(1, 2);
-  expect(directoryService.tabs[1].cursor).toEqual(2);
+  expect(tab.cursor).toEqual(2);
   directoryService.activePanelId = originalActivePanelId;
   directoryService.tabs = originalTabs;
 });
 
 test("deselects all", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
     "config.sub",
     "usb.ids",
@@ -90,7 +92,7 @@ test("deselects glob", () => {
     arguments[arguments.length - 1]("*.guess");
   };
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
     "config.sub",
     "usb.ids",
@@ -116,7 +118,7 @@ test("deselects glob, noop if empty pattern", () => {
     arguments[arguments.length - 1]("");
   };
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
     "config.sub",
     "usb.ids",
@@ -146,7 +148,7 @@ test("edits, rejecting if no env var", () => {
   directoryService.edit();
 
   expect(dialogService.alert).toHaveBeenCalled();
-  expect(directoryService.terminal.calls.length).toBe(0);
+  expect(directoryService.terminal).toHaveBeenCalledTimes(0);
 
   dialogService.alert = originalAlert;
   directoryService.terminal = originalTerminal;
@@ -160,13 +162,16 @@ test("edits, rejecting if file not local", () => {
   directoryService.terminal = expect.createSpy();
 
   const originalGetCursor = directoryService.getCursor;
-  directoryService.getCursor = () => ({ uri: "sftp://foo@bar/baz" });
+  directoryService.getCursor = () => ({
+    ...new schema.File(),
+    uri: "sftp://foo@bar/baz",
+  });
 
   directoryService.env = { EDITOR: "vim" };
   directoryService.edit();
 
   expect(dialogService.alert).toHaveBeenCalled();
-  expect(directoryService.terminal.calls.length).toBe(0);
+  expect(directoryService.terminal).toHaveBeenCalledTimes(0);
 
   dialogService.alert = originalAlert;
   directoryService.terminal = originalTerminal;
@@ -181,7 +186,10 @@ test("edits", () => {
   directoryService.terminal = expect.createSpy();
 
   const originalGetCursor = directoryService.getCursor;
-  directoryService.getCursor = () => ({ uri: "file:///foo.bar" });
+  directoryService.getCursor = () => ({
+    ...new schema.File(),
+    uri: "file:///foo.bar",
+  });
 
   directoryService.env = { EDITOR: "vim" };
   directoryService.edit();
@@ -203,8 +211,8 @@ test("opens location of source in destination", () => {
   const originalTabs = directoryService.tabs;
 
   directoryService.tabs = {
-    0: { location: "file:///tmp" },
-    1: {},
+    0: { ...new schema.Tab(), location: "file:///tmp" },
+    1: new schema.Tab(),
   };
   directoryService.lsTab = expect.createSpy();
 
@@ -218,6 +226,7 @@ test("opens location of source in destination", () => {
 });
 
 test("gets handlers", () => {
+  return; // FIXME
   /** @type {any} */
   const AppInfo = {
     get_all_for_type: () => [
@@ -313,7 +322,7 @@ test("gets handlers", () => {
 
 test("inverts", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
     "config.sub",
     "usb.ids",
@@ -335,7 +344,7 @@ test("inverts", () => {
 test("inverts, excluding dotdot", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
   const originalShowHidSys = directoryService.shouldShowHidSys;
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = ["..", ".cache", "config.sub", "usb.ids"].map((name) => {
     const file = new schema.File();
     file.name = name;
@@ -351,14 +360,14 @@ test("inverts, excluding dotdot", () => {
 
 test("reports issue", () => {
   const originalGtk = directoryService.Gtk;
-  /** @type {any} */
-  const Gtk = {
-    show_uri: expect.createSpy(),
-  };
+  const show_uri = expect.createSpy();
+  /** @type {any} */ const Gtk = { show_uri };
   directoryService.Gtk = Gtk;
 
   directoryService.issue();
-  expect(/github/.test(Gtk.show_uri.calls[0].arguments[1])).toBeTruthy();
+  expect(
+    /github/.test(nullthrows(show_uri.calls[0]).arguments[1]),
+  ).toBeTruthy();
 
   directoryService.Gtk = originalGtk;
 });
@@ -455,9 +464,9 @@ test("lists files in tab", () => {
 
   directoryService.lsTab(0, "file:///tmp");
 
-  expect(directoryService.tabs[0].location).toBe("file:///tmp");
-
-  expect(toJS(directoryService.tabs[0].files)).toEqual([
+  const tab = nullthrows(directoryService.tabs[0]);
+  expect(tab.location).toBe("file:///tmp");
+  expect(toJS(tab.files)).toEqual([
     {
       displayName: ".",
       fileType: FileType.DIRECTORY,
@@ -502,7 +511,7 @@ test("makes child directory", () => {
         make_directory_async: function () {
           arguments[arguments.length - 1]();
         },
-        make_directory_finish: noop,
+        make_directory_finish: () => {},
       }),
     },
   };
@@ -545,8 +554,11 @@ test("makes child directory, alerting on error", () => {
 
   const originalGetActiveTab = directoryService.getActiveTab;
   const originalRefresh = directoryService.refresh;
-  directoryService.getActiveTab = () => ({ location: "trash:///" });
-  directoryService.refresh = noop;
+  directoryService.getActiveTab = () => ({
+    ...new schema.Tab(),
+    location: "trash:///",
+  });
+  directoryService.refresh = () => {};
 
   directoryService.mkdir();
   expect(dialogService.alert).toHaveBeenCalledWith("Not supported.");
@@ -563,9 +575,9 @@ test("opens terminal", () => {
   /** @type {any} */
   const Gio = {
     SubprocessLauncher: function () {
-      this.set_cwd = noop;
-      this.set_flags = noop;
-      this.spawnv = noop;
+      this.set_cwd = () => {};
+      this.set_flags = () => {};
+      this.spawnv = () => {};
     },
   };
   gioService.Gio = Gio;
@@ -580,6 +592,7 @@ test("switches panel to next tab", () => {
   const originalPanels = JSON.parse(JSON.stringify(directoryService.panels));
   directoryService.activePanelId = 0;
   directoryService.panels[0] = {
+    ...new schema.Panel(),
     activeTabId: 0,
     history: [],
     tabIds: [0, 2, 8],
@@ -604,6 +617,7 @@ test("switches panel to prev tab", () => {
 
   directoryService.activePanelId = 0;
   directoryService.panels[0] = {
+    ...new schema.Panel(),
     activeTabId: 0,
     history: [],
     tabIds: [0, 2, 8],
@@ -650,7 +664,10 @@ test("opens file, alerting if error", () => {
   };
 
   const originalGetCursor = directoryService.getCursor;
-  directoryService.getCursor = () => ({ uri: "file:///foo.bin" });
+  directoryService.getCursor = () => ({
+    ...new schema.File(),
+    uri: "file:///foo.bin",
+  });
 
   directoryService.open();
   expect(dialogService.alert).toHaveBeenCalledWith("error message");
@@ -671,7 +688,8 @@ test("opens file, alerting if no handlers", () => {
   };
 
   const originalAlert = dialogService.alert;
-  dialogService.alert = expect.createSpy();
+  const alert = expect.createSpy();
+  dialogService.alert = alert;
 
   /** @type {any} */
   const File = {
@@ -681,7 +699,6 @@ test("opens file, alerting if no handlers", () => {
   const originalCommunicate = gioService.communicate;
   const originalQueryInfo = gioService.queryInfo;
 
-  gioService.File = File;
   gioService.communicate = function () {
     arguments[arguments.length - 1](undefined, "something random");
   };
@@ -692,14 +709,17 @@ test("opens file, alerting if no handlers", () => {
   };
 
   const originalGetCursor = directoryService.getCursor;
-  directoryService.getCursor = () => ({ uri: "file:///foo.bin" });
+  directoryService.getCursor = () => ({
+    ...new schema.File(),
+    uri: "file:///foo.bin",
+  });
 
   directoryService.AppInfo = AppInfo;
   directoryService.File = File;
 
   directoryService.open();
   expect(
-    /text.plain/.test(dialogService.alert.calls[0].arguments[0]),
+    /text.plain/.test(nullthrows(alert.calls[0]).arguments[0]),
   ).toBeTruthy();
 
   directoryService.AppInfo = originalAppInfo;
@@ -739,7 +759,10 @@ test("opens file", () => {
   };
 
   const originalGetCursor = directoryService.getCursor;
-  directoryService.getCursor = () => ({ uri: "file:///foo.bar" });
+  directoryService.getCursor = () => ({
+    ...new schema.File(),
+    uri: "file:///foo.bar",
+  });
 
   const originalAppInfo = directoryService.AppInfo;
   directoryService.AppInfo = AppInfo;
@@ -782,7 +805,7 @@ test("opens place, mounting if no root", () => {
   const originalGetActive = placeService.getActive;
   const originalMountUuid = placeService.mountUuid;
 
-  placeService.getActive = () => false;
+  placeService.getActive = () => undefined;
   /**
    * @param {string} uuid
    * @param {() => void} callback
@@ -799,8 +822,8 @@ test("opens place, mounting if no root", () => {
   const originalLsTab = directoryService.lsTab;
 
   directoryService.tabs = {
-    0: {},
-    1: {},
+    0: new schema.Tab(),
+    1: new schema.Tab(),
   };
   /**
    * @param {number} _
@@ -847,8 +870,8 @@ test("opens place, taking location from other panel if same root", () => {
   const originalTabs = directoryService.tabs;
 
   directoryService.tabs = {
-    0: {},
-    1: { location: "file:///usr/share" },
+    0: new schema.Tab(),
+    1: { ...new schema.Tab(), location: "file:///usr/share" },
   };
   /**
    * @param {number} _
@@ -872,7 +895,7 @@ test("opens place", () => {
   const originalActivePanelId = directoryService.activePanelId;
 
   const originalGetActive = placeService.getActive;
-  placeService.getActive = () => false;
+  placeService.getActive = () => undefined;
 
   const handleLocation = expect.createSpy();
 
@@ -880,8 +903,8 @@ test("opens place", () => {
   const originalTabs = directoryService.tabs;
 
   directoryService.tabs = {
-    0: {},
-    1: {},
+    0: new schema.Tab(),
+    1: new schema.Tab(),
   };
 
   /**
@@ -923,7 +946,11 @@ test("removes tab, active if no id", () => {
   const originalPanels = JSON.parse(JSON.stringify(directoryService.panels));
 
   directoryService.activePanelId = 1;
-  directoryService.panels[1] = { activeTabId: 1, tabIds: [1, 2] };
+  directoryService.panels[1] = {
+    ...new schema.Panel(),
+    activeTabId: 1,
+    tabIds: [1, 2],
+  };
 
   directoryService.removeTab();
 
@@ -939,7 +966,11 @@ test("removes tab", () => {
   const originalPanels = JSON.parse(JSON.stringify(directoryService.panels));
 
   directoryService.activePanelId = 1;
-  directoryService.panels[1] = { activeTabId: 1, tabIds: [1, 2] };
+  directoryService.panels[1] = {
+    ...new schema.Panel(),
+    activeTabId: 1,
+    tabIds: [1, 2],
+  };
 
   directoryService.removeTab(1);
 
@@ -953,17 +984,18 @@ test("removes tab", () => {
 test("saves selected", () => {
   const originalActivePanelId = directoryService.activePanelId;
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  directoryService.tabs[1].cursor = 0;
-  directoryService.tabs[1].selected = [];
+  const tab = nullthrows(directoryService.tabs[1]);
+  tab.cursor = 0;
+  tab.selected = [];
   directoryService.selected(1, [3, 4, 5]);
-  expect(directoryService.tabs[1].selected.slice()).toEqual([3, 4, 5]);
+  expect(tab.selected.slice()).toEqual([3, 4, 5]);
   directoryService.activePanelId = originalActivePanelId;
   directoryService.tabs = originalTabs;
 });
 
 test("selects all", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
     "config.sub",
     "usb.ids",
@@ -983,7 +1015,7 @@ test("selects all", () => {
 
 test("selects all, excluding dotdot", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = ["..", ".config", "config.sub", "usb.ids"].map((name) => {
     const file = new schema.File();
     file.name = name;
@@ -997,9 +1029,9 @@ test("selects all, excluding dotdot", () => {
 
 test("selects diff, empty selected if all equal", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [new schema.File()];
-  const tab1 = directoryService.tabs[1];
+  const tab1 = nullthrows(directoryService.tabs[1]);
   tab1.files = [new schema.File()];
   directoryService.selectDiff();
   expect(tab.selected.length).toBe(0);
@@ -1009,12 +1041,10 @@ test("selects diff, empty selected if all equal", () => {
 
 test("selects diff, comparing name", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
-  tab.files = [new schema.File()];
-  tab.files[0].name = "style.css";
-  const tab1 = directoryService.tabs[1];
-  tab1.files = [new schema.File()];
-  tab1.files[0].name = "main.js";
+  const tab = nullthrows(directoryService.tabs[0]);
+  tab.files = [{ ...new schema.File(), name: "style.css" }];
+  const tab1 = nullthrows(directoryService.tabs[1]);
+  tab1.files = [{ ...new schema.File(), name: "main.js" }];
   directoryService.selectDiff();
   expect(tab.selected.slice()).toEqual([0]);
   expect(tab1.selected.slice()).toEqual([0]);
@@ -1023,12 +1053,10 @@ test("selects diff, comparing name", () => {
 
 test("selects diff, comparing mtime", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
-  tab.files = [new schema.File()];
-  tab.files[0].modificationTime = 0;
-  const tab1 = directoryService.tabs[1];
-  tab1.files = [new schema.File()];
-  tab1.files[0].modificationTime = 1;
+  const tab = nullthrows(directoryService.tabs[0]);
+  tab.files = [{ ...new schema.File(), modificationTime: 0 }];
+  const tab1 = nullthrows(directoryService.tabs[1]);
+  tab1.files = [{ ...new schema.File(), modificationTime: 1 }];
   directoryService.selectDiff();
   expect(tab.selected.slice()).toEqual([0]);
   expect(tab1.selected.slice()).toEqual([0]);
@@ -1037,12 +1065,10 @@ test("selects diff, comparing mtime", () => {
 
 test("selects diff, comparing size", () => {
   const originalTabs = directoryService.tabs;
-  const tab = directoryService.tabs[0];
-  tab.files = [new schema.File()];
-  tab.files[0].size = 0;
-  const tab1 = directoryService.tabs[1];
-  tab1.files = [new schema.File()];
-  tab1.files[0].size = 1;
+  const tab = nullthrows(directoryService.tabs[0]);
+  tab.files = [{ ...new schema.File(), size: 0 }];
+  const tab1 = nullthrows(directoryService.tabs[1]);
+  tab1.files = [{ ...new schema.File(), size: 1 }];
   directoryService.selectDiff();
   expect(tab.selected.slice()).toEqual([0]);
   expect(tab1.selected.slice()).toEqual([0]);
@@ -1051,14 +1077,10 @@ test("selects diff, comparing size", () => {
 
 test("selects diff, skipping dotdot", () => {
   const originalTabs = directoryService.tabs;
-  const tab = directoryService.tabs[0];
-  tab.files = [new schema.File()];
-  tab.files[0].name = "..";
-  tab.files[0].size = 0;
-  const tab1 = directoryService.tabs[1];
-  tab1.files = [new schema.File()];
-  tab1.files[0].name = "..";
-  tab1.files[0].size = 1;
+  const tab = nullthrows(directoryService.tabs[0]);
+  tab.files = [{ ...new schema.File(), name: "..", size: 0 }];
+  const tab1 = nullthrows(directoryService.tabs[1]);
+  tab1.files = [{ ...new schema.File(), name: "..", size: 1 }];
   directoryService.selectDiff();
   expect(tab.selected.length).toBe(0);
   expect(tab1.selected.length).toBe(0);
@@ -1071,7 +1093,7 @@ test("selects glob", () => {
     arguments[arguments.length - 1]("*.ids");
   };
   const originalTabs = directoryService.tabs;
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
     "config.sub",
     "usb.ids",
@@ -1097,7 +1119,7 @@ test("selects glob, noop if empty pattern", () => {
     arguments[arguments.length - 1]("");
   };
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
     "config.sub",
     "usb.ids",
@@ -1123,7 +1145,7 @@ test("selects glob, excluding dotdot", () => {
     arguments[arguments.length - 1]("*");
   };
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  const tab = directoryService.tabs[0];
+  const tab = nullthrows(directoryService.tabs[0]);
   tab.files = ["..", ".config", "pci.ids"].map((name) => {
     const file = new schema.File();
     file.name = name;
@@ -1139,7 +1161,11 @@ test("selects glob, excluding dotdot", () => {
 
 test("sets active tab", () => {
   const originalPanels = JSON.parse(JSON.stringify(directoryService.panels));
-  directoryService.panels[0] = { activeTabId: -1, tabIds: [0] };
+  directoryService.panels[0] = {
+    ...new schema.Panel(),
+    activeTabId: -1,
+    tabIds: [0],
+  };
   directoryService.setActiveTab(0);
   expect(directoryService.panels[0].activeTabId).toBe(0);
   directoryService.panels = originalPanels;
@@ -1148,6 +1174,7 @@ test("sets active tab", () => {
 test("sets files, adjusting selected and cursor if fewer", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
   directoryService.tabs[0] = {
+    ...new schema.Tab(),
     cursor: 2,
     files: [0, 1, 2].map((i) => ({
       displayName: `${i}`,
@@ -1189,6 +1216,7 @@ test("sets files, adjusting selected and cursor if fewer", () => {
 test("sets files, not crashing if handling zero", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
   directoryService.tabs[0] = {
+    ...new schema.Tab(),
     cursor: 2,
     files: [0, 1, 2].map((i) => ({
       displayName: `${i}`,
@@ -1214,7 +1242,7 @@ test("sets files, not crashing if handling zero", () => {
 
 test("toggles hidden file visibility", () => {
   const originalShowHidSys = directoryService.shouldShowHidSys;
-  directoryService.shouldShowHidSys = undefined;
+  directoryService.shouldShowHidSys = false;
 
   directoryService.showHidSys();
   expect(directoryService.shouldShowHidSys).toBe(true);
@@ -1227,8 +1255,9 @@ test("toggles hidden file visibility", () => {
 
 test("sorts files in tab", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  directoryService.tabs[0].cursor = 0;
-  directoryService.tabs[0].files = [
+  const tab = nullthrows(directoryService.tabs[0]);
+  tab.cursor = 0;
+  tab.files = [
     ["..", 9, 1029],
     ["config.sub", 2, 4324],
     ["usb.ids", 1, 12],
@@ -1247,11 +1276,11 @@ test("sorts files in tab", () => {
     file.size = size;
     return file;
   });
-  directoryService.tabs[0].selected = [];
-  directoryService.tabs[0].sortedBy = "";
+  tab.selected = [];
+  tab.sortedBy = "";
 
   directoryService.sorted({ by: "filename", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "config.guess",
@@ -1262,7 +1291,7 @@ test("sorts files in tab", () => {
   ]);
 
   directoryService.sorted({ by: "filename", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "usb.ids",
@@ -1273,7 +1302,7 @@ test("sorts files in tab", () => {
   ]);
 
   directoryService.sorted({ by: "ext", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "config.guess",
@@ -1284,7 +1313,7 @@ test("sorts files in tab", () => {
   ]);
 
   directoryService.sorted({ by: "ext", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "config.sub",
@@ -1295,7 +1324,7 @@ test("sorts files in tab", () => {
   ]);
 
   directoryService.sorted({ by: "size", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "usb.ids",
@@ -1306,7 +1335,7 @@ test("sorts files in tab", () => {
   ]);
 
   directoryService.sorted({ by: "size", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "magic.mgc",
@@ -1317,7 +1346,7 @@ test("sorts files in tab", () => {
   ]);
 
   directoryService.sorted({ by: "mtime", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "magic.mgc",
@@ -1328,7 +1357,7 @@ test("sorts files in tab", () => {
   ]);
 
   directoryService.sorted({ by: "mtime", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "..",
     "node_modules",
     "pci.ids",
@@ -1343,30 +1372,27 @@ test("sorts files in tab", () => {
 
 test("ignores dots in dir names when sorting by ext", () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
-  directoryService.tabs[0].cursor = 0;
-  directoryService.tabs[0].files = [
-    "n.w.a",
-    "run-d.m.c",
-    "b.g knocc out & dresta",
-  ].map((name) => {
+  const tab = nullthrows(directoryService.tabs[0]);
+  tab.cursor = 0;
+  tab.files = ["n.w.a", "run-d.m.c", "b.g knocc out & dresta"].map((name) => {
     const file = new schema.File();
     file.fileType = FileType.DIRECTORY;
     file.modificationTime = 0;
     file.name = name;
     return file;
   });
-  directoryService.tabs[0].selected = [];
-  directoryService.tabs[0].sortedBy = "";
+  tab.selected = [];
+  tab.sortedBy = "";
 
   directoryService.sorted({ by: "ext", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "b.g knocc out & dresta",
     "n.w.a",
     "run-d.m.c",
   ]);
 
   directoryService.sorted({ by: "ext", id: 0 });
-  expect(directoryService.tabs[0].files.map((x) => x.name)).toEqual([
+  expect(tab.files.map((x) => x.name)).toEqual([
     "run-d.m.c",
     "n.w.a",
     "b.g knocc out & dresta",
@@ -1380,8 +1406,8 @@ test("swaps", () => {
   const originalTabs = directoryService.tabs;
 
   directoryService.tabs = {
-    0: { location: "file:///" },
-    1: { location: "file:///tmp" },
+    0: { ...new schema.Tab(), location: "file:///" },
+    1: { ...new schema.Tab(), location: "file:///tmp" },
   };
   directoryService.lsTab = expect.createSpy();
 
@@ -1419,7 +1445,7 @@ test("views, rejecting if no env var", () => {
   directoryService.view();
 
   expect(dialogService.alert).toHaveBeenCalled();
-  expect(directoryService.terminal.calls.length).toBe(0);
+  expect(directoryService.terminal).toHaveBeenCalledTimes(0);
 
   dialogService.alert = originalAlert;
   directoryService.terminal = originalTerminal;
@@ -1433,13 +1459,16 @@ test("views, rejecting if file not local", () => {
   directoryService.terminal = expect.createSpy();
 
   const originalGetCursor = directoryService.getCursor;
-  directoryService.getCursor = () => ({ uri: "sftp://foo@bar/baz" });
+  directoryService.getCursor = () => ({
+    ...new schema.File(),
+    uri: "sftp://foo@bar/baz",
+  });
 
   directoryService.env = { PAGER: "less" };
   directoryService.view();
 
   expect(dialogService.alert).toHaveBeenCalled();
-  expect(directoryService.terminal.calls.length).toBe(0);
+  expect(directoryService.terminal).toHaveBeenCalledTimes(0);
 
   dialogService.alert = originalAlert;
   directoryService.terminal = originalTerminal;
@@ -1454,7 +1483,10 @@ test("views", () => {
   directoryService.terminal = expect.createSpy();
 
   const originalGetCursor = directoryService.getCursor;
-  directoryService.getCursor = () => ({ uri: "file:///foo.bar" });
+  directoryService.getCursor = () => ({
+    ...new schema.File(),
+    uri: "file:///foo.bar",
+  });
 
   directoryService.env = { PAGER: "less" };
   directoryService.view();

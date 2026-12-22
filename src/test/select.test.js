@@ -1,9 +1,9 @@
 // tslint:disable object-literal-sort-keys
 
 /** @type {{ [key: string]: any }} */
-const Gdk = imports.gi.Gdk;
-const { range } = require("lodash");
+const Gdk = require("gi://Gdk");
 
+const nullthrows = require("nullthrows").default;
 const { select: reducer } = require("../app/select");
 const { expect, test } = require("../lib/test");
 
@@ -221,7 +221,7 @@ handle([
  * @param {[string, number, number | string | null, number][]} pairs
  */
 function handle(pairs) {
-  const state = State(pairs[0]);
+  const state = State(nullthrows(pairs[0]));
 
   for (const pair of pairs) {
     const key = pair[0];
@@ -266,8 +266,8 @@ function Selected(selected) {
   const selectedArray = [];
 
   for (let i = 0; i < xs.length; i += 2) {
-    const iFirst = xs[i];
-    const iLast = xs[i + 1];
+    const iFirst = nullthrows(xs[i]);
+    const iLast = nullthrows(xs[i + 1]);
 
     for (let j = iFirst; j <= iLast; j++) {
       selectedArray.push(j);
@@ -286,7 +286,7 @@ function State(pairs) {
   const state = reducer(
     {
       cursor,
-      indices: range(0, 25 + 1),
+      indices: Array.from({ length: 25 + 1 }).map((_, i) => i),
       limit: 14.78,
       selected: Selected(selected),
       top,

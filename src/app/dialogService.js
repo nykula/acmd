@@ -1,8 +1,13 @@
-const { ButtonsType, Entry, MessageDialog, ResponseType, Window } =
-  imports.gi.Gtk;
-const { noop } = require("lodash");
+const {
+  ButtonsType,
+  Entry,
+  MessageDialog,
+  ResponseType,
+  Window,
+} = require("gi://Gtk");
 
 const { autoBind } = require("../lib/autoBind");
+const nullthrows = require("nullthrows").default;
 
 class DialogService {
   constructor() {
@@ -15,19 +20,21 @@ class DialogService {
 
   /**
    * @param {string} text
-   * @param {(() => void)=} callback
+   * @param {() => void} [callback]
    */
-  alert(text, callback = noop) {
+  alert(text, callback) {
     const dialog = new this.MessageDialog({
       buttons: ButtonsType.CLOSE,
       modal: true,
       text: text,
-      transient_for: this.win,
+      transient_for: nullthrows(this.win),
     });
 
     dialog.connect("response", () => {
       dialog.destroy();
-      callback();
+      if (callback) {
+        callback();
+      }
     });
 
     dialog.show();
@@ -42,7 +49,7 @@ class DialogService {
       buttons: ButtonsType.YES_NO,
       modal: true,
       text: text,
-      transient_for: this.win,
+      transient_for: nullthrows(this.win),
     });
 
     dialog.connect("response", (_, response) => {
@@ -74,10 +81,11 @@ class DialogService {
       buttons: ButtonsType.OK_CANCEL,
       modal: true,
       text: text,
-      transient_for: this.win,
+      transient_for: nullthrows(this.win),
     });
 
-    const entry = new this.Entry({ text: initialValue });
+    const entry = new this.Entry();
+    entry.text = initialValue;
     dialog.get_content_area().append(entry);
     entry.connect("activate", () => {
       const entryText = entry.text;

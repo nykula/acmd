@@ -9,12 +9,11 @@ const {
   MountUnmountFlags,
   Volume,
   VolumeMonitor,
-} = imports.gi.Gio;
-const GLib = imports.gi.GLib;
+} = require("gi://Gio");
+const GLib = require("gi://GLib");
 const { PRIORITY_DEFAULT } = GLib;
-const { Button, Menu, Popover } = imports.gi.Gtk;
 const { map, parallel } = require("async");
-const { noop } = require("lodash");
+const { MenuButton, Popover } = require("gi://Gtk");
 const { action, computed, decorate, observable, runInAction } = require("mobx");
 const nullthrows = require("nullthrows").default;
 const Uri = require("url-parse");
@@ -48,7 +47,6 @@ exports.minLength = minLength;
 
 /** Mounts drives and remote locations. */
 class PlaceService {
-  /** @private */
   get places() {
     /** @type {Place[]} */
     const places = [];
@@ -76,7 +74,6 @@ class PlaceService {
     return places;
   }
 
-  /** @private */
   get shortNames() {
     const places = this.places;
 
@@ -103,10 +100,7 @@ class PlaceService {
     /** @type {Place | undefined} */
     this.home = undefined;
 
-    // Work around error TS6133 "declared but its value is never read".
-    noop(Menu);
-
-    /** @type {{ [panelId: number]: Menu | null }} */
+    /** @type {{ [panelId: number]: Popover | null }} */
     this.menus = Object.defineProperties(
       {},
       {
@@ -148,10 +142,7 @@ class PlaceService {
     /** @type {Place[]} */
     this.specials = [];
 
-    // Work around error TS6133 "declared but its value is never read".
-    noop(Button);
-
-    /** @type {{ [panelId: number]: Button | null }} */
+    /** @type {{ [panelId: number]: MenuButton | null }} */
     this.toggles = Object.defineProperties(
       {},
       {
@@ -275,7 +266,7 @@ class PlaceService {
         try {
           gFile.mount_enclosing_volume_finish(result);
         } catch (error) {
-          callback(error, undefined);
+          callback(/** @type {Error} */ (error), undefined);
           return;
         }
         callback(undefined, uri.toString());
@@ -366,7 +357,7 @@ class PlaceService {
 
       (error) => {
         if (error) {
-          print(error);
+          console.error(error);
         }
       },
     );
@@ -404,7 +395,7 @@ class PlaceService {
           icon: "drive-harddisk",
           iconType: "ICON_NAME",
           isShadowed: !!gMount,
-          name: label || uuid,
+          name: nullthrows(label || uuid),
           rootUri: gMount ? gMount.get_root().get_uri() : null,
           uuid,
         };
@@ -413,13 +404,13 @@ class PlaceService {
       },
 
       (error, places) => {
-        if (!places) {
+        if (error) {
           callback(error);
           return;
         }
 
         runInAction(() => {
-          this.drives = places;
+          this.drives = places || [];
         });
 
         callback(undefined);
@@ -449,7 +440,8 @@ class PlaceService {
         const [mount, info, fsInfo] =
           /** @type {[Mount, FileInfo, FileInfo]} */ (results);
 
-        const icon = GioIcon.stringify(info.get_icon());
+        const gIcon = info.get_icon();
+        const icon = gIcon ? GioIcon.stringify(gIcon) : undefined;
 
         callback(undefined, {
           canUnmount: false,
@@ -514,7 +506,8 @@ class PlaceService {
             return;
           }
 
-          const icon = GioIcon.stringify(info.get_icon());
+          const gIcon = info.get_icon();
+          const icon = gIcon ? GioIcon.stringify(gIcon) : undefined;
 
           /** @type {Place} */
           const place = {
@@ -535,7 +528,7 @@ class PlaceService {
 
       (error, places) => {
         if (!places) {
-          callback(error);
+          callback(/** @type {Error} */ (error));
           return;
         }
 
@@ -600,7 +593,7 @@ class PlaceService {
     }
 
     map(files, this.refreshFile, (error, places) => {
-      if (!places) {
+      if (error) {
         callback(error);
         return;
       }

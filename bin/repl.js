@@ -6,6 +6,6 @@ const dirname = imports.gi.Gio.File.new_for_path(path)
   .resolve_relative_path("../..")
   .get_path();
 imports.searchPath.push(dirname);
-new imports.src.lib.Require.Require().require();
-new imports.src.lib.GtkDom.GtkDom().require();
+new imports["src"]["lib"]["Require"]["Require"]().require();
+new imports["src"]["lib"]["GtkDom"]["GtkDom"]().require();
 imports.console.interact();

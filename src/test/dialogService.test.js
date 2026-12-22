@@ -1,18 +1,17 @@
-const { ResponseType } = imports.gi.Gtk;
-const { noop } = require("lodash");
+const { ResponseType } = require("gi://Gtk");
 
 const { dialogService } = require("../app/dialogService");
 const { expect, test } = require("../lib/test");
 
 test("alerts", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   const originalMessageDialog = dialogService.MessageDialog;
   /** @type {any} */
   const MessageDialog = class {
     connect() {
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = arguments[arguments.length - 1];
     }
   };
@@ -26,13 +25,13 @@ test("alerts", () => {
 
 test("alerts, with callback", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   const originalMessageDialog = dialogService.MessageDialog;
   /** @type {any} */
   const MessageDialog = class {
     connect() {
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = arguments[arguments.length - 1];
     }
   };
@@ -48,7 +47,7 @@ test("alerts, with callback", () => {
 
 test("confirms", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   const originalMessageDialog = dialogService.MessageDialog;
   /** @type {any} */
@@ -56,7 +55,7 @@ test("confirms", () => {
     connect() {
       const handleResponse = arguments[arguments.length - 1];
 
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = () => handleResponse(this, ResponseType.YES);
     }
   };
@@ -72,7 +71,7 @@ test("confirms", () => {
 
 test("confirms, false if no", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   const originalMessageDialog = dialogService.MessageDialog;
   /** @type {any} */
@@ -80,7 +79,7 @@ test("confirms, false if no", () => {
     connect() {
       const handleResponse = arguments[arguments.length - 1];
 
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = () => handleResponse(this, ResponseType.NO);
     }
   };
@@ -96,7 +95,7 @@ test("confirms, false if no", () => {
 
 test("confirms, null if closed", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   const originalMessageDialog = dialogService.MessageDialog;
   /** @type {any} */
@@ -104,7 +103,7 @@ test("confirms, null if closed", () => {
     connect() {
       const handleResponse = arguments[arguments.length - 1];
 
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = () => handleResponse(this, "Something else");
     }
   };
@@ -120,9 +119,9 @@ test("confirms, null if closed", () => {
 
 test("prompts, handling enter key", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
-  let receivedCallback = noop;
+  let receivedCallback = () => {};
 
   /** @type {any} */
   const Entry = class {
@@ -135,12 +134,12 @@ test("prompts, handling enter key", () => {
   /** @type {any} */
   const MessageDialog = class {
     constructor() {
-      this.connect = noop;
-      this.destroy = noop;
+      this.connect = () => {};
+      this.destroy = () => {};
     }
 
     get_content_area() {
-      return { append: noop };
+      return { append: () => {} };
     }
 
     show() {
@@ -164,7 +163,7 @@ test("prompts, handling enter key", () => {
 
 test("prompts, handling ok button", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   /** @type {any} */
   const Entry = class {
@@ -178,12 +177,12 @@ test("prompts, handling ok button", () => {
     connect() {
       const handleResponse = arguments[arguments.length - 1];
 
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = () => handleResponse(undefined, ResponseType.OK);
     }
 
     get_content_area() {
-      return { append: noop };
+      return { append: () => {} };
     }
   };
 
@@ -203,7 +202,7 @@ test("prompts, handling ok button", () => {
 
 test("prompts, null if cancelled", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   /** @type {any} */
   const Entry = class {
@@ -217,12 +216,12 @@ test("prompts, null if cancelled", () => {
     connect() {
       const handleResponse = arguments[arguments.length - 1];
 
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = () => handleResponse(undefined, ResponseType.CANCEL);
     }
 
     get_content_area() {
-      return { append: noop };
+      return { append: () => {} };
     }
   };
 
@@ -242,7 +241,7 @@ test("prompts, null if cancelled", () => {
 
 test("prompts, null if closed", () => {
   const originalWin = dialogService.win;
-  dialogService.win = undefined;
+  dialogService.win = /** @type {any}*/ ({});
 
   /** @type {any} */
   const Entry = class {
@@ -256,12 +255,12 @@ test("prompts, null if closed", () => {
     connect() {
       const handleResponse = arguments[arguments.length - 1];
 
-      this.destroy = noop;
+      this.destroy = () => {};
       this.show = () => handleResponse(undefined, "something else");
     }
 
     get_content_area() {
-      return { append: noop };
+      return { append: () => {} };
     }
   };
 

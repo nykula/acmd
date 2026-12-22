@@ -1,28 +1,14 @@
-const { throttle } = require("lodash");
+/** @type {{ [location: string]: number }} */
 const perf = {};
 
-const reportPerf = throttle(function () {
-  const data = Object.keys(perf)
-    .map((location) => ({
-      location,
-      time: perf[location],
-    }))
-    .sort((a, b) => b.time - a.time)
-    .slice(0, 10);
-
-  print(JSON.stringify(data));
-}, 10000);
-
+let throttle = Date.now();
 /**
  * @param {any} self
  * @param {any} prototype
  * @param {string} filename
  */
 function autoBind(self, prototype, filename) {
-  const keys = Object.getOwnPropertyNames(prototype);
-
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
+  for (const key of Object.getOwnPropertyNames(prototype)) {
     const descriptor = Object.getOwnPropertyDescriptor(prototype, key);
 
     if (descriptor && descriptor.get) {
@@ -35,7 +21,7 @@ function autoBind(self, prototype, filename) {
     if (key !== "constructor" && typeof val === "function") {
       self[key] = val.bind(self);
 
-      if (process.env.NODE_ENV === "development") {
+      if (process.env["NODE_ENV"] === "development") {
         const bound = self[key];
 
         self[key] = function () {
@@ -53,6 +39,21 @@ function autoBind(self, prototype, filename) {
         };
       }
     }
+  }
+}
+
+function reportPerf() {
+  const now = Date.now();
+  if (now - throttle > 10000) {
+    console.error(
+      JSON.stringify(
+        Object.keys(perf)
+          .map((location) => ({ location, time: perf[location] || 0 }))
+          .sort((a, b) => b.time - a.time)
+          .slice(0, 10),
+      ),
+    );
+    throttle = now;
   }
 }
 exports.autoBind = autoBind;

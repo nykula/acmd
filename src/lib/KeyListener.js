@@ -1,6 +1,6 @@
-const Gdk = imports.gi.Gdk;
-const { Event } = Gdk;
-const { EventControllerKey } = imports.gi.Gtk;
+const Gdk = require("gi://Gdk");
+const { EventControllerKey } = require("gi://Gtk");
+
 const { autoBind } = require("./autoBind");
 
 class KeyListener {
@@ -13,6 +13,7 @@ class KeyListener {
     this.node = node;
     this.onKeyPress = undefined;
     this.onKeyRelease = undefined;
+    /** @type {{ [keyval: number]: boolean }} */
     this.pressed = {};
     this.controller.connect("key-pressed", this.handleKeyPress);
     this.controller.connect("key-released", this.handleKeyRelease);
@@ -21,6 +22,7 @@ class KeyListener {
 
   /**
    * @param {any} _
+   * @param {number} keyval
    */
   handleKeyPress(_, keyval) {
     if (!this.onKeyPress) {
@@ -37,6 +39,7 @@ class KeyListener {
 
   /**
    * @param {any} _
+   * @param {number} keyval
    */
   handleKeyRelease(_, keyval) {
     if (!this.onKeyRelease) {
@@ -53,7 +56,7 @@ class KeyListener {
 
   /**
    * @param {string} evName
-   * @param {(ev: Ev) => void} callback
+   * @param {(ev: Ev) => boolean} callback
    */
   on(evName, callback) {
     if (evName === "key-press-event") {

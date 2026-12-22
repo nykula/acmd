@@ -1,4 +1,4 @@
-const { Icon, ThemedIcon } = imports.gi.Gio;
+const { Icon, ThemedIcon } = require("gi://Gio");
 
 const GioIcon = {
   /**

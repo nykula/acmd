@@ -1,4 +1,6 @@
-const { File, FileCopyFlags, FileQueryInfoFlags, FileType } = imports.gi.Gio;
+const Gio = require("gi://Gio");
+const { FileCopyFlags, FileQueryInfoFlags, FileType } = Gio;
+const nullthrows = require("nullthrows").default;
 const { autoBind } = require("../lib/autoBind");
 const {
   WorkerError,
@@ -16,15 +18,15 @@ class Worker {
    * @param {WorkerProps} props
    * @param {(event: WorkerError | WorkerProgress | WorkerSuccess) => void} emit
    */
-  constructor(props, emit, Gio = imports.gi.Gio) {
+  constructor(props, emit, _Gio = Gio) {
     this.emit = emit;
-    this.Gio = Gio;
+    this.Gio = _Gio;
     this.props = props;
     autoBind(this, Worker.prototype, __filename);
   }
 
   /**
-   * @param {File} gFile
+   * @param {Gio.File} gFile
    */
   static flatten(gFile) {
     /** @type {any} */
@@ -40,8 +42,8 @@ class Worker {
    * For every child of a parent, gets Gio.File and Gio.FileInfo references
    * and a path relative to the given ancestor.
    *
-   * @param {File} ancestor
-   * @param {File} parent
+   * @param {Gio.File} ancestor
+   * @param {Gio.File} parent
    */
   children(ancestor, parent) {
     const enumerator = parent.enumerate_children(
@@ -86,7 +88,7 @@ class Worker {
       }
       const uri = file.gFile.get_uri();
       const dest = file.dest.get_uri();
-      /** @type {File} */
+      /** @type {Gio.File} */
       const gFile = file.gFile;
       gFile.copy(
         file.dest,
@@ -130,10 +132,10 @@ class Worker {
   /**
    * Given a point in a file hierarchy, finds all files and their total size.
    *
-   * @param {File} gFile
+   * @param {Gio.File} gFile
    */
   flatten(gFile) {
-    /** @type {{ dest: File, destUri: string, relativePath: string }[]} */
+    /** @type {{ dest: Gio.File, destUri: string, relativePath: string }[]} */
     const files = [];
 
     const data = {
@@ -206,7 +208,7 @@ class Worker {
 
     for (const srcUri of uris) {
       const src = this.Gio.file_new_for_uri(srcUri);
-      const srcName = src.get_basename();
+      const srcName = nullthrows(src.get_basename());
       const splice = srcUri[srcUri.length - 1] === "/" || willCreateDest;
       const uriData = this.flatten(src);
 
@@ -287,8 +289,8 @@ class Worker {
       this[this.props.type]();
     } catch (error) {
       this.emit({
-        message: error.message,
-        stack: error.stack,
+        message: /** @type {Error} */ (error).message,
+        stack: /** @type {Error} */ (error).stack || "",
         type: "error",
       });
       return;

@@ -1,26 +1,21 @@
-const { DragAction } = imports.gi.Gdk;
 const {
   Box,
   Button,
   Entry,
-  IconSize,
   Image,
   Label,
-  Menu,
-  MenuBar,
   MenuButton,
-  MenuItem,
   Orientation,
   Popover,
   ProgressBar,
   Separator,
-} = imports.gi.Gtk;
-const { EllipsizeMode } = imports.gi.Pango;
+} = require("gi://Gtk");
+const { EllipsizeMode } = require("gi://Pango");
 const { Component } = require("inferno");
 const { observer } = require("inferno-mobx");
+const nullthrows = require("nullthrows").default;
 
 const { autoBind } = require("../lib/autoBind");
-const { Drag } = require("../lib/Drag");
 const { h } = require("../lib/GtkInferno");
 const { ToggleButton } = require("../lib/ToggleButton");
 const { directoryService } = require("./directoryService");
@@ -104,13 +99,13 @@ const actions = [
 ];
 
 /**
- * @typedef IProps
+ * @typedef ActionBarItemProps
  * @property {{ id: string, label: string, shortcut: string }} action
  *
- * @extends Component<IProps>
+ * @extends Component<ActionBarItemProps>
  */
 class ActionBarItemInner extends Component {
-  /** @param {IProps} props */
+  /** @param {ActionBarItemProps} props */
   constructor(props) {
     super(props);
     autoBind(this, ActionBarItemInner.prototype, __filename);
@@ -131,18 +126,19 @@ class ActionBarItemInner extends Component {
   /** @param {Button | null} button */
   ref(button) {
     if (button) {
-      button.connect("clicked", directoryService[this.props.action.id]);
+      button.connect("clicked", directoryService.action(this.props.action.id));
     }
   }
 
   /** @param {Button | null} node */
   refRm(node) {
     if (node) {
-      new Drag(node, { action: DragAction.MOVE }).onDrop(this.handleRmDrop);
+      // FIXME GTK4 Drop.
       node.connect("clicked", this.handleRmPressed);
     }
   }
 
+  /** @override */
   render() {
     const { id, label, shortcut } = this.props.action;
 
@@ -159,16 +155,16 @@ const ActionBarItem = observer(ActionBarItemInner);
 exports.ActionBarItem = ActionBarItem;
 
 /**
- * @typedef IProps
+ * @typedef CtxMenuActionProps
  * @property {string} icon
  * @property {number} iconSize
  * @property {string} id
  * @property {string} label
  *
- * @extends Component<IProps>
+ * @extends Component<CtxMenuActionProps>
  */
 class CtxMenuActionInner extends Component {
-  /** @param {IProps} props */
+  /** @param {CtxMenuActionProps} props */
   constructor(props) {
     super(props);
     autoBind(this, CtxMenuActionInner.prototype, __filename);
@@ -177,10 +173,11 @@ class CtxMenuActionInner extends Component {
   /** @param {Button} menuItem */
   ref(menuItem) {
     if (menuItem) {
-      menuItem.connect("clicked", () => directoryService[this.props.id]());
+      menuItem.connect("clicked", directoryService.action(this.props.id));
     }
   }
 
+  /** @override */
   render() {
     return h(Box, [
       h(Button, { has_frame: false, hexpand: true, ref: this.ref }, [
@@ -196,15 +193,15 @@ class CtxMenuActionInner extends Component {
 const CtxMenuAction = observer(CtxMenuActionInner);
 
 /**
- * @typedef IProps
+ * @typedef CtxMenuHandlerProps
  * @property {FileHandler} handler
  * @property {number} iconSize
  * @property {string[]} uris
  *
- * @extends Component<IProps>
+ * @extends Component<CtxMenuHandlerProps>
  */
 class CtxMenuHandlerInner extends Component {
-  /** @param {IProps} props */
+  /** @param {CtxMenuHandlerProps} props */
   constructor(props) {
     super(props);
     autoBind(this, CtxMenuHandlerInner.prototype, __filename);
@@ -221,6 +218,7 @@ class CtxMenuHandlerInner extends Component {
     }
   }
 
+  /** @override */
   render() {
     const { displayName, icon } = this.props.handler;
 
@@ -240,12 +238,13 @@ exports.CtxMenuHandler = CtxMenuHandler;
 
 // FIXME: No Menu in GTK4.
 class CtxMenuInner extends Component {
-  /** @param {IProps} props */
+  /** @param {any} props */
   constructor(props) {
     super(props);
     autoBind(this, CtxMenuInner.prototype, __filename);
   }
 
+  /** @override */
   render() {
     const iconSize = 16;
     const uris = directoryService.getSelectedUris();
@@ -282,13 +281,13 @@ const CtxMenu = observer(CtxMenuInner);
 exports.CtxMenu = CtxMenu;
 
 /**
- * @typedef IProps
+ * @typedef JobProps
  * @property {number} pid
  *
- * @extends Component<IProps>
+ * @extends Component<JobProps>
  */
 class JobInner extends Component {
-  /** @param {IProps} props */
+  /** @param {JobProps} props */
   constructor(props) {
     super(props);
     autoBind(this, JobInner.prototype, __filename);
@@ -298,9 +297,10 @@ class JobInner extends Component {
     jobService.cancel(this.props.pid);
   }
 
+  /** @override */
   render() {
-    const job = jobService.jobs[this.props.pid];
-    const type = jobService.types[this.props.pid];
+    const job = nullthrows(jobService.jobs[this.props.pid]);
+    const type = nullthrows(jobService.types[this.props.pid]);
 
     return h(Box, { orientation: Orientation.VERTICAL }, [
       h(Label, { label: `Type: ${type}` }),
@@ -339,38 +339,38 @@ JobInner.spacing = 10;
 const Job = observer(JobInner);
 
 class JobsInner extends Component {
-  /** @param {IProps} props */
+  /** @param {any} props */
   constructor(props) {
     super(props);
     autoBind(this, JobsInner.prototype, __filename);
   }
 
+  /** @override */
   render() {
     const { statefulPids } = jobService;
     return h("stub-box", [
-      h(Popover, { primary: true, ref: refService.set("jobs") }, [
+      h(Popover, { ref: refService.set("jobs") }, [
         h(
           Box,
           {
-            margin: Job.spacing,
             orientation: Orientation.VERTICAL,
             spacing: Job.spacing,
           },
-          h(CtxMenu),
           [
-            statefulPids.length
+            h(CtxMenu),
+            ...(statefulPids.length
               ? statefulPids.flatMap((pid) => [
                   h(Job, { key: pid, pid }),
                   ...(pid === statefulPids[statefulPids.length - 1]
                     ? []
-                    : h(Separator, { key: `${pid}+` })),
+                    : [h(Separator, { key: `${pid}+` })]),
                 ])
               : [
                   h(Label, {
                     key: "tip",
                     label: "Cp/mv/rm progress displays here",
                   }),
-                ],
+                ]),
           ],
         ),
       ]),
@@ -379,54 +379,8 @@ class JobsInner extends Component {
 }
 const Jobs = observer(JobsInner);
 
-/**
- * @typedef IProps
- * @property {{ id: string, label: string }} action
- *
- * @extends Component<IProps>
- */
-class MenuBarActionInner extends Component {
-  /** @param {IProps} props */
-  constructor(props) {
-    super(props);
-    autoBind(this, MenuBarActionInner.prototype, __filename);
-  }
-
-  /** @param {MenuItem | null} menuItem */
-  ref(menuItem) {
-    if (menuItem) {
-      menuItem.connect("activate", directoryService[this.props.action.id]);
-    }
-  }
-
-  render() {
-    return h(MenuItem, {
-      label: this.props.action.label,
-      ref: this.ref,
-    });
-  }
-}
-const MenuBarAction = observer(MenuBarActionInner);
-
-// FIXME: No MenuBar in GTK4.
-class MenuBarCustom extends Component {
-  render() {
-    return h(
-      MenuBar,
-      menus.map((menu) =>
-        h(
-          "menu-item-with-submenu",
-          { key: menu.label, label: menu.label },
-          menu.children.map((action) => h(MenuBarAction, { action })),
-        ),
-      ),
-    );
-  }
-}
-exports.MenuBarCustom = MenuBarCustom;
-
 class PromptInner extends Component {
-  /** @param {IProps} props */
+  /** @param {any} props */
   constructor(props) {
     super(props);
     autoBind(this, PromptInner.prototype, __filename);
@@ -446,17 +400,16 @@ class PromptInner extends Component {
     }
   }
 
+  /** @override */
   render() {
     const { location } = directoryService.getActiveTab();
     const label = GioUri.unescape(location) + "$";
 
-    return h(Box, { expand: false }, [
-      h(Box, { border_width: 4 }),
+    return h(Box, [
       h(Label, {
         ellipsize: EllipsizeMode.MIDDLE,
         label,
       }),
-      h(Box, { border_width: 4 }),
       h(Entry, { hexpand: true, ref: this.ref }),
     ]);
   }
@@ -465,12 +418,13 @@ const Prompt = observer(PromptInner);
 exports.Prompt = Prompt;
 
 class ToolbarJobsInner extends Component {
-  /** @param {IProps} props */
+  /** @param {{}} props */
   constructor(props) {
     super(props);
     autoBind(this, ToolbarJobsInner.prototype, __filename);
   }
 
+  /** @override */
   render() {
     let jobCount = 0;
     let totalCount = 0;
@@ -479,7 +433,7 @@ class ToolbarJobsInner extends Component {
     let totalDoneSize = 0;
 
     for (const pid of jobService.statefulPids) {
-      const job = jobService.jobs[pid];
+      const job = nullthrows(jobService.jobs[pid]);
 
       totalCount += job.totalCount;
       totalDoneCount += job.totalDoneCount;
@@ -502,6 +456,7 @@ class ToolbarJobsInner extends Component {
         can_focus: false,
         has_frame: false,
         popover: refService.get("jobs"),
+        primary: true,
         ref: refService.set("toolbarJobs"),
         tooltip_text: tooltip,
       },
@@ -517,12 +472,13 @@ class ToolbarJobsInner extends Component {
 const ToolbarJobs = observer(ToolbarJobsInner);
 
 class ToolbarInner extends Component {
-  /** @param {IProps} props */
+  /** @param {{}} props */
   constructor(props) {
     super(props);
     autoBind(this, ToolbarInner.prototype, __filename);
   }
 
+  /** @override */
   render() {
     return h(Box, [
       ...toolbar.map((item) => {
@@ -545,7 +501,6 @@ class ToolbarInner extends Component {
                   (directoryService.isGrid
                     ? "format-justify-left"
                     : "format-justify-fill") + "-symbolic",
-                icon_size: IconSize.SMALL_TOOLBAR,
               }),
             ],
           );
@@ -558,13 +513,12 @@ class ToolbarInner extends Component {
             can_focus: false,
             has_frame: false,
             key: item.icon,
-            pressedCallback: item.id ? directoryService[item.id] : null,
+            pressedCallback: item.id ? directoryService.action(item.id) : null,
             tooltip_text: item.label,
           },
           [
             h(Image, {
               icon_name: item.icon + "-symbolic",
-              icon_size: IconSize.SMALL_TOOLBAR,
             }),
           ],
         );
@@ -578,7 +532,7 @@ const Toolbar = observer(ToolbarInner);
 
 exports.render = () => {
   return h(Box, { orientation: Orientation.VERTICAL }, [
-    // FIXME: MenuBar.
+    // FIXME: No MenuBar in GTK4.
     h(Toolbar),
     h(Separator),
     h(
@@ -589,7 +543,6 @@ exports.render = () => {
     h(Prompt),
     h(
       Box,
-      { expand: false },
       actions.reduce(
         (prev, action, i) =>
           prev.concat([
