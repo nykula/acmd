@@ -94,21 +94,46 @@ class DirectoryInner extends Component {
 
     autoBind(this, DirectoryInner.prototype, __filename);
 
-    extendObservable(this, { node: undefined }, { node: observable.ref });
+    extendObservable(
+      this,
+      { node: undefined, scroll: undefined, search: undefined },
+      { node: observable.ref, scroll: observable.ref, search: observable.ref },
+    );
 
     /** @type {SingleSelection | undefined} */
     this.cursor = undefined;
+
+    this.hasJustSearched = false;
 
     /** @type {ColumnView | undefined} */
     this.node = undefined;
 
     this.preventCheckToggledInfiniteLoop = false;
 
+    this.rowHeight = 32;
+
+    /** @type {ScrolledWindow | undefined} */
+    this.scroll = undefined;
+
+    /** @type {Entry | undefined} */
+    this.search = undefined;
+
     this.unsubscribeCursor = () => {};
 
     this.unsubscribeSearch = () => {};
 
-    this.unsubscribeUpdate = autorun(this.focusIfActive);
+    this.unsubscribeUpdate = autorun(() => {
+      // React to manual cursor and selection changes.
+      this.tab.cursor;
+      this.tab.selected.slice();
+      if (
+        directoryService.activePanelId === this.props.panelId &&
+        this.search
+      ) {
+        this.search.overwrite_mode = false;
+        this.search.grab_focus_without_selecting();
+      }
+    });
 
     this.columns = [
       { expand: true, name: "filename", title: "Name" },
@@ -121,6 +146,7 @@ class DirectoryInner extends Component {
       factory.connect("setup", (_, /** @type {any} FIXME */ item) => {
         if (name == "filename") {
           const check = new CheckButton();
+          check.can_focus = false;
           check.connect("toggled", () => {
             if (this.preventCheckToggledInfiniteLoop) {
               return;
@@ -164,6 +190,11 @@ class DirectoryInner extends Component {
             check.active = file.isSelected;
             icon.gicon = Icon.new_for_string(file.icon);
             name.set_text(file.filename);
+            this.rowHeight = Math.max(
+              32,
+              child.get_height() * 2,
+              name.get_height() * 2,
+            );
           } else {
             child.set_text(item.get_item()[name]);
           }
@@ -179,7 +210,6 @@ class DirectoryInner extends Component {
     this.handlers = {
       [Gdk.KEY_a]: { ctrl: directoryService.selectAll },
       [Gdk.KEY_b]: { ctrl: directoryService.showHidSys },
-      [Gdk.KEY_BackSpace]: { none: directoryService.levelUp },
       [Gdk.KEY_c]: { ctrl: directoryService.copy },
       [Gdk.KEY_d]: { ctrl: directoryService.deselectAll },
       [Gdk.KEY_e]: { ctrl: directoryService.equal },
@@ -207,26 +237,16 @@ class DirectoryInner extends Component {
     this.unsubscribeUpdate();
   }
 
-  focusIfActive() {
-    if (directoryService.activePanelId === this.props.panelId && this.node) {
-      this.node.grab_focus();
-    }
-  }
-
   /** @param {KeyPressEvent} ev */
   handleKeyPressEvent(ev) {
-    /** @type {Widget | null} */ let win = /** @type {any} */ (this.node);
-    while (win && !/window/i.test(win.constructor.name)) {
-      win = win.get_parent();
-    }
-
+    const { vadjustment } = nullthrows(this.scroll);
     const { cursor, selected } = this.tab;
     const state = {
       cursor,
       indices: Array.from({ length: this.files.length }).map((_, i) => i),
-      limit: 15,
+      limit: Math.ceil(vadjustment.page_size / this.rowHeight),
       selected,
-      top: 0,
+      top: Math.floor(vadjustment.value / this.rowHeight),
     };
     const nextState = select(state, ev);
 
@@ -293,10 +313,15 @@ class DirectoryInner extends Component {
   }
   // tslint-enable: variable-name
 
-  /** @param {TreeView} node */
-  handleLayout(node) {
-    refService.set("panel" + this.props.panelId)(node);
-    this.focusIfActive();
+  /** @param {KeyPressEvent} ev */
+  handleKeyReleaseEvent(ev) {
+    if (ev.which == Gdk.KEY_BackSpace && !this.hasJustSearched) {
+      directoryService.levelUp();
+      return true;
+    } else if (ev.which == Gdk.KEY_Insert) {
+      return this.handleKeyPressEvent(ev);
+    }
+    return false;
   }
 
   /** @param {ColumnView} node */
@@ -317,7 +342,9 @@ class DirectoryInner extends Component {
           }
         }
       });
-      new KeyListener(node).on("key-press-event", this.handleKeyPressEvent);
+      const listener = new KeyListener(node);
+      listener.on("key-press-event", this.handleKeyPressEvent);
+      listener.on("key-release-event", this.handleKeyReleaseEvent);
       const gesture = new GestureClick();
       gesture.set_button(BUTTON_SECONDARY);
       gesture.connect("pressed", () => {
@@ -342,8 +369,20 @@ class DirectoryInner extends Component {
         () => this.tab.cursor,
         (cursor) => {
           selection.selected = cursor;
+          const { vadjustment } = nullthrows(this.scroll);
+          vadjustment.clamp_page(
+            this.rowHeight * cursor,
+            this.rowHeight * (cursor + 1),
+          );
         },
       );
+    }
+  }
+
+  /** @param {ScrolledWindow} scroll */
+  refScroll(scroll) {
+    if (scroll) {
+      this.scroll = scroll;
     }
   }
 
@@ -354,14 +393,18 @@ class DirectoryInner extends Component {
         directoryService.open();
       });
       entry.connect("changed", () => {
+        this.hasJustSearched = true;
+        setTimeout(() => {
+          this.hasJustSearched = false;
+        }, 100);
         directoryService.search(this.props.panelId, entry.text);
-        if (!entry.text) {
-          nullthrows(this.node).grab_focus();
-        } else if (!entry.has_focus) {
+        if (!entry.has_focus) {
           entry.grab_focus_without_selecting();
         }
       });
-      new KeyListener(entry).on("key-press-event", this.handleKeyPressEvent);
+      const listener = new KeyListener(entry);
+      listener.on("key-press-event", this.handleKeyPressEvent);
+      listener.on("key-release-event", this.handleKeyReleaseEvent);
       this.unsubscribeSearch = reaction(
         () => this.tab.search,
         (search) => {
@@ -370,6 +413,7 @@ class DirectoryInner extends Component {
           }
         },
       );
+      this.search = entry;
     }
   }
 
@@ -379,7 +423,11 @@ class DirectoryInner extends Component {
     return h(Box, { orientation: Orientation.VERTICAL, vexpand: true }, [
       h(
         ScrolledWindow,
-        { hscrollbar_policy: PolicyType.NEVER, vexpand: true },
+        {
+          hscrollbar_policy: PolicyType.NEVER,
+          ref: this.refScroll,
+          vexpand: true,
+        },
         [
           this.cursor
             ? h(
