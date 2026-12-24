@@ -106,14 +106,10 @@ class JobService {
    */
   async run(props) {
     await new Promise((resolve, reject) => {
-      const subprocess = new this.Subprocess({
-        argv: [
-          "gjs",
-          __dirname + "/../../bin/worker.js",
-          JSON.stringify(props),
-        ],
-        flags: SubprocessFlags.STDOUT_PIPE,
-      });
+      const subprocess = this.Subprocess.new(
+        ["gjs", __dirname + "/../../bin/worker.js", JSON.stringify(props)],
+        SubprocessFlags.STDOUT_PIPE,
+      );
       const pid = Number(subprocess.get_identifier());
       this.watch(pid, props.type);
       this.onJson(subprocess, (ev) => {
@@ -153,9 +149,7 @@ class JobService {
    * @param {string} name
    */
   sendSignal(pid, name) {
-    new this.Subprocess({
-      argv: ["kill", "-" + name, pid.toString()],
-    }).init(null);
+    Subprocess.new(["kill", "-" + name, pid.toString()], 0);
   }
 
   /**
