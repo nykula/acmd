@@ -232,8 +232,10 @@ class PlaceService {
    * @param {string} uriStr
    */
   async mount(uriStr) {
-    const uri = new URL(uriStr);
-    const { host, password, username } = uri;
+    let uri = GLib.Uri.parse(uriStr, GLib.UriFlags.HAS_PASSWORD);
+    const host = uri.get_host();
+    const password = uri.get_password();
+    const username = uri.get_user();
 
     const mountOperation = new this.MountOperation();
     if (username) {
@@ -244,9 +246,18 @@ class PlaceService {
         mountOperation.reply(MountOperationResult.HANDLED);
       });
     }
-    uri.password = "";
 
-    const gFile = this.File.new_for_uri(uri.toString());
+    uri = GLib.Uri.build(
+      GLib.UriFlags.NONE,
+      uri.get_scheme(),
+      username,
+      host,
+      uri.get_port(),
+      uri.get_path(),
+      uri.get_query(),
+      uri.get_fragment(),
+    );
+    const gFile = this.File.new_for_uri(uri.to_string());
     await GioAsync(
       (ready) =>
         gFile.mount_enclosing_volume(
@@ -257,7 +268,7 @@ class PlaceService {
         ),
       (result) => gFile.mount_enclosing_volume_finish(result),
     );
-    return uri.toString();
+    return uri.to_string();
   }
 
   /**
