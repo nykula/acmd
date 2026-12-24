@@ -97,7 +97,7 @@ Promise.all($s).then(function(/** @type {any[]} */ res) {
     }
   }
   document.body.appendChild(document.createElement("hr"));
-  document.body.appendChild(document.querySelectorAll("p")[0].cloneNode(!0));
+  document.body.appendChild(document.querySelector("nav").cloneNode(!0));
   document.querySelectorAll(location.hash || "html")[0].scrollIntoView();
   var hrs = document.querySelectorAll("hr");
   var scroll = Date.now();

@@ -11,6 +11,7 @@ new imports["src"]["lib"]["GtkDom"]["GtkDom"]().require();
 
 const { Worker } = require("../src/app/Worker");
 const worker = new Worker(JSON.parse(ARGV[0] || "{}"), (action) => {
-  console.log(JSON.stringify(action));
+  // @ts-ignore Must use print because can't capture Gjs console.log using Gio Subprocess.
+  print(JSON.stringify(action));
 });
 worker.run();

@@ -346,6 +346,9 @@ class GiRepository {
     if (type.name == "filename" || type.name == "utf8") {
       return "string" + array + nul;
     }
+    if (type.name == "Bytes" || type.name == "GLib.Bytes") {
+      return "Uint8Array<ArrayBuffer>";
+    }
     if (
       type.name == "GObject.Value" ||
       type.name == "Mutex" ||

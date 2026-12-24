@@ -1,3 +1,4 @@
+const { ContentProvider, Display } = require("gi://Gdk");
 const { AppInfo, File, FileType } = require("gi://Gio");
 const GLib = require("gi://GLib");
 const Gtk = require("gi://Gtk");
@@ -13,9 +14,8 @@ const nullthrows = require("nullthrows").default;
 
 const { autoBind } = require("../lib/autoBind");
 const { Fun } = require("../lib/Fun");
-const { clipboardService } = require("./clipboardService");
 const { dialogService } = require("./dialogService");
-const { gioService, GioUri } = require("./gioService");
+const { GioAsync, gioService, GioUri } = require("./gioService");
 const { jobService } = require("./jobService");
 const { placeService } = require("./placeService");
 const { refService } = require("./refService");
@@ -41,6 +41,10 @@ const sampleFiles = [
  * Tabs of directory panels.
  */
 class DirectoryService {
+  get clipboard() {
+    return nullthrows(nullthrows(Display.get_default()).get_clipboard());
+  }
+
   constructor() {
     this.AppInfo = AppInfo;
 
@@ -159,7 +163,7 @@ class DirectoryService {
 
   /** Stores URIs in clipboard, for another app to copy. */
   copy() {
-    clipboardService.copy(this.getSelectedUris());
+    this.setClipboardBytes({ action: "copy", uris: this.getSelectedUris() });
   }
 
   cp() {
@@ -222,7 +226,7 @@ class DirectoryService {
 
   /** Stores URIs in clipboard, for another app to move. */
   cut() {
-    clipboardService.cut(this.getSelectedUris());
+    this.setClipboardBytes({ action: "cut", uris: this.getSelectedUris() });
   }
 
   /** Deselects all files. */
@@ -743,31 +747,45 @@ class DirectoryService {
    * app marked the list written to clipboard.
    */
   paste() {
-    clipboardService.paste((_, text) => {
-      if (!text) {
-        dialogService.alert("No text in clipboard.");
-        return;
-      }
+    GioAsync(
+      (readyCallback) =>
+        this.clipboard.read_async(
+          ["x-special/gnome-copied-files"],
+          GLib.PRIORITY_DEFAULT,
+          null,
+          readyCallback,
+        ),
+      (result) => this.clipboard.read_finish(result),
+      (error, result) => {
+        if (!result) {
+          dialogService.alert(error.message);
+          return;
+        }
 
-      const uris = text.split("\n").filter((x) => !!x.length);
-      const action = uris.shift();
+        const text = new TextDecoder().decode(
+          result[0].read_bytes(1048576, null),
+        );
+        if (!text) {
+          dialogService.alert("No text in clipboard.");
+          return;
+        }
 
-      if (action !== "copy" && action !== "cut") {
-        dialogService.alert("No files have been copied or cut.");
-        return;
-      }
+        const [action, ...uris] = text.split("\n").filter((x) => !!x.length);
+        if (action != "copy" && action != "cut") {
+          dialogService.alert("No files have been copied or cut.");
+          return;
+        }
 
-      const location = this.getActiveTab().location;
-
-      jobService.run(
-        {
-          destUri: location,
-          type: action === "cut" ? "mv" : "cp",
-          uris,
-        },
-        this.refresh,
-      );
-    });
+        jobService.run(
+          {
+            destUri: this.getActiveTab().location,
+            type: action == "cut" ? "mv" : "cp",
+            uris,
+          },
+          this.refresh,
+        );
+      },
+    );
   }
 
   /**
@@ -975,6 +993,29 @@ class DirectoryService {
    */
   setActiveTab(tabId) {
     nullthrows(this.tabPanel(tabId)).activeTabId = tabId;
+  }
+
+  /**
+   * @private
+   * @param {{ action: "copy" | "cut", uris: string[] }} props
+   */
+  setClipboardBytes({ action, uris }) {
+    this.clipboard.set_content(
+      ContentProvider.new_union([
+        ContentProvider.new_for_bytes(
+          "x-special/gnome-copied-files",
+          new TextEncoder().encode([action, ...uris].join("\n")),
+        ),
+        ContentProvider.new_for_bytes(
+          "text/uri-list",
+          new TextEncoder().encode(uris.join("\n")),
+        ),
+        ContentProvider.new_for_bytes(
+          "text/plain;charset=utf-8",
+          new TextEncoder().encode(uris.join("\n")),
+        ),
+      ]),
+    );
   }
 
   /** @param {schema.FileHandler[]} handlers */
