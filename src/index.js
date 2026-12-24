@@ -47,7 +47,7 @@ let win;
 application.connect("startup", () => {
   win = GtkDom.domify(new ApplicationWindow({ application }));
 
-  win.default_width = 800;
+  win.default_width = 920;
   win.default_height = 600;
   win.title = title;
 
