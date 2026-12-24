@@ -2,6 +2,7 @@
 <html lang=en>
 <title>Acme Commander</title>
 <meta name=viewport content="width=device-width">
+<meta name="color-scheme" content="dark light">
 <style>
 [href^="#"]:not(:focus):not(:hover) { text-decoration: none; }
 @media (min-width: 992px) { img { float: left; margin-right: 1em; } }
@@ -63,6 +64,37 @@ Promise.all($s).then(function(/** @type {any[]} */ res) {
   }
   document.body.appendChild(issues);
   /** @type {any} */ var resources = [].concat.apply([], res.splice(1));
+  for (i = resources.length - 1; i >= 1; i--) {
+    /** @type {Resource} */ var resource = resources[i];
+    if (resource.commit.message.split("\n").length == 1) {
+      var group = [resource];
+      for (var j = i - 1; j >= 0; j--) {
+        /** @type {Resource} */ var newer = resources[j];
+        if (
+          /^v/.test(newer.commit.message) ||
+          /^v/.test(resource.commit.message) ||
+          newer.commit.committer.date.split("-").slice(0, 2).join("-") !=
+            resource.commit.committer.date.split("-").slice(0, 2).join("-") ||
+          newer.commit.message.split("\n").length != 1 ||
+          resource.commit.message.split("\n").length != 1
+        ) {
+          break;
+        }
+        group.push(newer);
+      }
+      if (group.length > 1) {
+        resources.splice(j + 2, group.length - 1);
+        var newest = group.at(-1);
+        newest.commit.message =
+          newest.commit.committer.date.split("T")[0] +
+          " and older commits\n\n" +
+          group.map(function(grouped) {
+            return grouped.commit.message + " #" + grouped.sha.slice(0, 7);
+          }).join("\n");
+        i = j + 1;
+      }
+    }
+  }
   for (i = 0; i < resources.length; i++) {
     /** @type {Resource} */ var resource = resources[i];
     var lines = resource.commit.message.split("\n");
@@ -73,9 +105,16 @@ Promise.all($s).then(function(/** @type {any[]} */ res) {
       .filter(Boolean)
       .slice(0, 3)
       .join("");
+    var newer = resources[i - 1];
     document.body.appendChild(hr);
     title = document.createElement("p");
-    var link = Link(resource.commit.committer.date.split("T")[0], "#" + hr.id);
+    var many = /^2/.test(lines[0]);
+    var link = Link(
+      many
+        ? lines[0]
+        : resource.commit.committer.date.split("T")[0],
+      "#" + hr.id
+    );
     title.appendChild(link), title.append(" ");
     link = Link(lines[0], resource.html_url.replace(/.{33}$/, ""));
     if (/^v\d+\.\d+\.\d+$/.test(resource.commit.message)) {
@@ -85,18 +124,25 @@ Promise.all($s).then(function(/** @type {any[]} */ res) {
       strong.appendChild(document.createTextNode(", source .tar.gz: "));
       strong.appendChild(Link("Download", git.href + "/tarball/" + lines[0]));
       title.appendChild(strong);
-    } else title.appendChild(link);
+    } else if (!many) {
+      title.appendChild(link);
+    }
     document.body.appendChild(title);
     if (lines.length > 2) {
       var msg = document.createElement("p");
-      msg.textContent = lines
-        .slice(2)
-        .join("\n")
-        .replace(/(.)\n(.)/g, "$1 $2");
-      msg.innerHTML = msg.innerHTML.replace(
-        /#(\d+)/g,
-        "<a href='" + git.href + "/issues/$1'>#$1</a>"
-      );
+      msg.textContent = lines.slice(2).join("\n");
+      if (!many) {
+        msg.textContent = msg.textContent.replace(/(.)\n(.)/g, "$1 $2");
+      }
+      msg.innerHTML = msg.innerHTML
+        .replace(
+          /#([0-9a-f]{7,})/g,
+          "<a href='" + git.href + "/commit/$1'>$1</a>"
+        )
+        .replace(
+          /#(\d+)/g,
+          "<a href='" + git.href + "/issues/$1'>#$1</a>"
+        );
       document.body.appendChild(msg);
     }
   }
