@@ -145,12 +145,14 @@ class DirectoryInner extends Component {
       });
       factory.connect("bind", (_, /** @type {any} FIXME */ item) => {
         const unsubscribe = autorun(() => {
-          if (!item.get_child()) {
+          var child = item.get_child();
+          var file = item.get_item();
+          if (!child || !file) {
             // FIXME memory leak
             return;
           }
           if (name == "filename") {
-            const check = item.get_child().get_first_child();
+            const check = child.get_first_child();
             const icon = check.get_next_sibling();
             const name = icon.get_next_sibling();
             const file = item.get_item();
@@ -158,7 +160,7 @@ class DirectoryInner extends Component {
             icon.gicon = Icon.new_for_string(file.icon);
             name.set_text(file.filename);
           } else {
-            item.get_child().set_text(item.get_item()[name]);
+            child.set_text(item.get_item()[name]);
           }
         });
       });

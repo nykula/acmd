@@ -739,7 +739,10 @@ class DirectoryService {
 
     this.setActivePanel(panelId);
 
-    this.ls(otherPlace === place ? otherTab.location : place.rootUri, panelId);
+    this.ls(
+      otherPlace === place ? otherTab.location : place.rootUri,
+      this.getActiveTabId(panelId),
+    );
   }
 
   /**
