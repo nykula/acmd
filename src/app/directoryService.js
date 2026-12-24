@@ -834,8 +834,11 @@ class DirectoryService {
   async root(panelId) {
     await this.ls(
       nullthrows(
-        nullthrows(placeService.getActive(this.getActiveTab(panelId).location))
-          .rootUri,
+        this.getActiveTab().location == placeService.home?.rootUri
+          ? "file:///"
+          : nullthrows(
+              placeService.getActive(this.getActiveTab(panelId).location),
+            ).rootUri,
       ),
       this.getActiveTabId(panelId),
     );
