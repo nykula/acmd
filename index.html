@@ -27,11 +27,15 @@ echo prefix=~/.local &gt;&gt; ~/.npmrc
 npm i -g acme-commander
 acme-commander</pre><hr style=clear:left />
 <script>/** @param {string} path @returns {any} */ function gh(path) {
+  if (sessionStorage[path]) {
+    return JSON.parse(sessionStorage[path]);
+  }
   var id = git.href.replace(/^.*\/(.*\/.*)(\/|$)/, "$1");
-  return fetch("https://api.github.com/repos/" + id + path, {
-    headers: { Authorization: localStorage.Authorization }
-  }).then(function(res) {
-    return res.json();
+  return fetch("https://api.github.com/repos/" + id + path).then(function(res) {
+    return res.text();
+  }).then(function(json) {
+    sessionStorage[path] = json;
+    return JSON.parse(json);
   });
 }
 /** @param {string} text @param {string} href */ function Link(text, href) {
