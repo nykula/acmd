@@ -968,7 +968,7 @@ class PanelInner extends Component {
               has_frame: false,
               ref: this.refRoot,
             },
-            [h(Label, { label: "\\" })],
+            [h(Label, { label: "/" })],
           ),
           h(
             Button,

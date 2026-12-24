@@ -832,14 +832,11 @@ class DirectoryService {
 
   /** @param {number} panelId */
   async root(panelId) {
+    const mainRoot = "file:///";
+    const tab = this.getActiveTab(panelId);
+    const rootUri = placeService.getActive(tab.location)?.rootUri || mainRoot;
     await this.ls(
-      nullthrows(
-        this.getActiveTab().location == placeService.home?.rootUri
-          ? "file:///"
-          : nullthrows(
-              placeService.getActive(this.getActiveTab(panelId).location),
-            ).rootUri,
-      ),
+      tab.location == rootUri ? mainRoot : rootUri,
       this.getActiveTabId(panelId),
     );
   }
