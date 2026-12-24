@@ -1011,7 +1011,11 @@ class DirectoryService {
     const tabId = nullthrows(this.panels[props.id]).activeTabId;
     const tab = nullthrows(this.tabs[tabId]);
     const { by } = props;
-    tab.sortedBy = tab.sortedBy === by ? `-${by}` : by;
+    tab.sortedBy =
+      tab.sortedBy === by ||
+      ((by == "mtime" || by == "size") && !tab.sortedBy.includes(by))
+        ? `-${by}`
+        : by;
     this.setTab({ files: tab.files, id: tabId, location: tab.location });
   }
 
