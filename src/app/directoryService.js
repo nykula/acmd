@@ -46,6 +46,8 @@ class DirectoryService {
   }
 
   constructor() {
+    const location = `file://${GLib.get_home_dir() || "/"}`;
+
     this.AppInfo = AppInfo;
 
     this.File = File;
@@ -66,13 +68,13 @@ class DirectoryService {
     this.panels = {
       0: {
         activeTabId: 0,
-        history: ["file:///"],
+        history: [location],
         now: 0,
         tabIds: [0],
       },
       1: {
         activeTabId: 1,
-        history: ["file:///"],
+        history: [location],
         now: 0,
         tabIds: [1],
       },
@@ -86,7 +88,7 @@ class DirectoryService {
       0: {
         cursor: 0,
         files: observable.array(sampleFiles, { deep: false }),
-        location: "file:///",
+        location,
         search: "",
         selected: [],
         sortedBy: "ext",
@@ -94,7 +96,7 @@ class DirectoryService {
       1: {
         cursor: 0,
         files: observable.array(sampleFiles, { deep: false }),
-        location: "file:///",
+        location,
         search: "",
         selected: [],
         sortedBy: "ext",
