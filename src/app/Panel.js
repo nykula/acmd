@@ -102,6 +102,8 @@ class DirectoryInner extends Component {
     /** @type {ColumnView | undefined} */
     this.node = undefined;
 
+    this.preventCheckToggledInfiniteLoop = false;
+
     this.unsubscribeCursor = () => {};
 
     this.unsubscribeSearch = () => {};
@@ -120,13 +122,16 @@ class DirectoryInner extends Component {
         if (name == "filename") {
           const check = new CheckButton();
           check.connect("toggled", () => {
+            if (this.preventCheckToggledInfiniteLoop) {
+              return;
+            }
             const store = refService.get("store" + this.props.panelId);
             const [, index] = store.find(item.get_item());
             if (index != -1) {
               let { selected } = this.tab;
               directoryService.selected(
                 this.props.panelId,
-                selected.indexOf(index) === -1
+                +selected.indexOf(index) === -1
                   ? selected.concat(index)
                   : selected.filter((x) => x !== index),
               );
@@ -231,7 +236,9 @@ class DirectoryInner extends Component {
       if (
         JSON.stringify(state.selected) != JSON.stringify(nextState.selected)
       ) {
+        this.preventCheckToggledInfiniteLoop = true;
         directoryService.selected(this.props.panelId, nextState.selected);
+        this.preventCheckToggledInfiniteLoop = false;
       }
 
       return true;
@@ -368,7 +375,7 @@ class DirectoryInner extends Component {
 
   /** @override */
   render() {
-    const { sortedBy } = this.tab;
+    const { selected, sortedBy } = this.tab;
     return h(Box, { orientation: Orientation.VERTICAL, vexpand: true }, [
       h(
         ScrolledWindow,
@@ -410,7 +417,7 @@ class DirectoryInner extends Component {
             item_type: FileObservable,
             ref: refService.set("store" + this.props.panelId),
           },
-          this.files.map((file) => {
+          this.files.map((file, index) => {
             let filename = file.name;
             let ext = "";
             const matches = /^(.+)\.(.*?)$/.exec(file.name);
@@ -432,6 +439,7 @@ class DirectoryInner extends Component {
               ext,
               filename,
               icon: file.icon,
+              isSelected: selected.includes(index),
               mode: file.mode,
               mtime:
                 [
