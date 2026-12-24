@@ -11,7 +11,7 @@ test("shortens string", () => {
   expect(minLength(xs, "qux")).toBe("q");
 });
 
-test("mounts uuid", () => {
+test("mounts uuid", async () => {
   const originalMountOperation = placeService.MountOperation;
   const originalVolumeMonitor = placeService.VolumeMonitor;
 
@@ -35,15 +35,13 @@ test("mounts uuid", () => {
   placeService.MountOperation = MountOperation;
   placeService.VolumeMonitor = VolumeMonitor;
 
-  const callback = expect.createSpy();
-  placeService.mountUuid("random-uuid", callback);
-  expect(callback).toHaveBeenCalled();
+  await placeService.mountUuid("random-uuid");
 
   placeService.MountOperation = originalMountOperation;
   placeService.VolumeMonitor = originalVolumeMonitor;
 });
 
-test("refreshes, including root", () => {
+test("refreshes, including root", async () => {
   const originalFile = placeService.File;
   const originalGLib = placeService.GLib;
   const originalVolumeMonitor = placeService.VolumeMonitor;
@@ -78,7 +76,7 @@ test("refreshes, including root", () => {
   placeService.File = File;
   placeService.GLib = GLib;
   placeService.VolumeMonitor = VolumeMonitor;
-  placeService.refresh();
+  await placeService.refresh();
 
   expect(toJS(placeService.root)).toEqual({
     canUnmount: false,
@@ -97,7 +95,7 @@ test("refreshes, including root", () => {
   placeService.VolumeMonitor = originalVolumeMonitor;
 });
 
-test("refreshes, including unmounted volume", () => {
+test("refreshes, including unmounted volume", async () => {
   const originalFile = placeService.File;
   const originalGLib = placeService.GLib;
   const originalVolumeMonitor = placeService.VolumeMonitor;
@@ -143,7 +141,7 @@ test("refreshes, including unmounted volume", () => {
   placeService.File = File;
   placeService.GLib = GLib;
   placeService.VolumeMonitor = VolumeMonitor;
-  placeService.refresh();
+  await placeService.refresh();
 
   expect(toJS(placeService.root)).toEqual({
     canUnmount: false,
@@ -176,7 +174,7 @@ test("refreshes, including unmounted volume", () => {
   placeService.VolumeMonitor = originalVolumeMonitor;
 });
 
-test("refreshes, including mounted volume", () => {
+test("refreshes, including mounted volume", async () => {
   const originalFile = placeService.File;
   const originalGLib = placeService.GLib;
   const originalVolumeMonitor = placeService.VolumeMonitor;
@@ -262,7 +260,7 @@ test("refreshes, including mounted volume", () => {
   placeService.File = File;
   placeService.GLib = GLib;
   placeService.VolumeMonitor = VolumeMonitor;
-  placeService.refresh();
+  await placeService.refresh();
 
   expect(toJS(placeService.root)).toEqual({
     canUnmount: false,
@@ -293,7 +291,7 @@ test("refreshes, including mounted volume", () => {
   placeService.VolumeMonitor = originalVolumeMonitor;
 });
 
-test("refreshes, skipping shadowed mount", () => {
+test("refreshes, skipping shadowed mount", async () => {
   const originalFile = placeService.File;
   const originalGLib = placeService.GLib;
   const originalVolumeMonitor = placeService.VolumeMonitor;
@@ -375,7 +373,7 @@ test("refreshes, skipping shadowed mount", () => {
   placeService.File = File;
   placeService.GLib = GLib;
   placeService.VolumeMonitor = VolumeMonitor;
-  placeService.refresh();
+  await placeService.refresh();
 
   expect(
     toJS(
@@ -400,7 +398,7 @@ test("refreshes, skipping shadowed mount", () => {
   placeService.VolumeMonitor = originalVolumeMonitor;
 });
 
-test("refreshes, including remote mount", () => {
+test("refreshes, including remote mount", async () => {
   const originalFile = placeService.File;
   const originalGLib = placeService.GLib;
   const originalVolumeMonitor = placeService.VolumeMonitor;
@@ -455,7 +453,7 @@ test("refreshes, including remote mount", () => {
   placeService.File = File;
   placeService.GLib = GLib;
   placeService.VolumeMonitor = VolumeMonitor;
-  placeService.refresh();
+  await placeService.refresh();
 
   expect(placeService.root).toEqual({
     canUnmount: false,
@@ -488,7 +486,7 @@ test("refreshes, including remote mount", () => {
   placeService.VolumeMonitor = originalVolumeMonitor;
 });
 
-test("unmounts", () => {
+test("unmounts", async () => {
   const originalFile = placeService.File;
 
   /** @type {any} */
@@ -504,9 +502,7 @@ test("unmounts", () => {
 
   placeService.File = File;
 
-  const callback = expect.createSpy();
-  placeService.unmount("file:///media/test", callback);
-  expect(callback).toHaveBeenCalled();
+  await placeService.unmount("file:///media/test");
 
   placeService.File = originalFile;
 });

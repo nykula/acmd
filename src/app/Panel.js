@@ -554,9 +554,10 @@ class PlaceMenuInner extends Component {
   /** @param {Button | null} item */
   refMount(item) {
     if (item) {
-      item.connect("activate", () => {
+      item.connect("activate", async () => {
         const { uuid } = nullthrows(placeService.selected);
-        placeService.mountUuid(nullthrows(uuid), directoryService.refresh);
+        placeService.mountUuid(nullthrows(uuid));
+        directoryService.refresh();
       });
     }
   }
@@ -576,9 +577,10 @@ class PlaceMenuInner extends Component {
   /** @param {Button | null} item */
   refUnmount(item) {
     if (item) {
-      item.connect("activate", () => {
+      item.connect("activate", async () => {
         const { rootUri } = nullthrows(placeService.selected);
-        placeService.unmount(nullthrows(rootUri), directoryService.refresh);
+        placeService.unmount(nullthrows(rootUri));
+        await directoryService.refresh();
       });
     }
   }

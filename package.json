@@ -18,18 +18,11 @@
     "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@types/async": "^3.0.2",
-    "@types/mocha": "^5.2.7",
-    "@types/url-parse": "^1.4.3",
-    "@types/webpack-env": "^1.14.0",
-    "async": "^3.1.0",
     "inferno": "^7.3.1",
     "inferno-hyperscript": "^7.3.1",
     "inferno-mobx": "^7.3.1",
     "mobx": "^5.14.0",
-    "nullthrows": "^1.1.1",
-    "url-parse": "^1.4.7",
-    "util": "^0.12.1"
+    "nullthrows": "^1.1.1"
   },
   "scripts": {
     "start": "NODE_ENV=development gjs bin/start.js",

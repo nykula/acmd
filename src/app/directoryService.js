@@ -134,15 +134,16 @@ class DirectoryService {
 
     reaction(
       () => this.getSelectedUris()[0],
-      (uri) => {
+      async (uri) => {
         if (uri) {
-          this.getHandlers(uri, (error, result) => {
-            if (!result) {
-              dialogService.alert(String(error));
-              return;
-            }
-            this.setHandlers(result.handlers);
-          });
+          let result;
+          try {
+            result = await this.getHandlers(uri);
+          } catch (error) {
+            dialogService.alert(String(error));
+            return;
+          }
+          this.setHandlers(result.handlers);
         }
       },
     );
@@ -166,24 +167,25 @@ class DirectoryService {
     this.setClipboardBytes({ action: "copy", uris: this.getSelectedUris() });
   }
 
-  cp() {
+  async cp() {
     const { destUri, uris, urisStr } = this.getOppositeUris();
     if (!uris.length) {
       dialogService.alert("Select a file.");
       return;
     }
-    dialogService.prompt(`Copy ${urisStr} to:`, destUri, (finalDestUri) => {
-      if (finalDestUri) {
-        jobService.run(
-          {
-            destUri: GioUri.normalize(finalDestUri),
-            type: "cp",
-            uris,
-          },
-          this.refresh,
-        );
-      }
-    });
+
+    const finalDestUri = await dialogService.prompt(
+      `Copy ${urisStr} to:`,
+      destUri,
+    );
+    if (finalDestUri) {
+      await jobService.run({
+        destUri: GioUri.normalize(finalDestUri),
+        type: "cp",
+        uris,
+      });
+      await this.refresh();
+    }
   }
 
   /**
@@ -235,21 +237,17 @@ class DirectoryService {
   }
 
   /** Deselects files, prompting for name pattern. */
-  deselectGlob() {
-    dialogService.prompt("Pattern:", "", (pattern) => {
-      if (pattern) {
-        const tabId = this.getActiveTabId();
-        const tab = nullthrows(this.tabs[tabId]);
-        const visibleFiles = this.getVisibleTabFiles(tabId);
-        tab.selected = tab.selected.filter(
-          (i) =>
-            !GLib.pattern_match_simple(
-              pattern,
-              nullthrows(visibleFiles[i]).name,
-            ),
-        );
-      }
-    });
+  async deselectGlob() {
+    const pattern = await dialogService.prompt("Pattern:");
+    if (pattern) {
+      const tabId = this.getActiveTabId();
+      const tab = nullthrows(this.tabs[tabId]);
+      const visibleFiles = this.getVisibleTabFiles(tabId);
+      tab.selected = tab.selected.filter(
+        (i) =>
+          !GLib.pattern_match_simple(pattern, nullthrows(visibleFiles[i]).name),
+      );
+    }
   }
 
   /** Opens file in terminal, with EDITOR environment variable. */
@@ -275,13 +273,11 @@ class DirectoryService {
   /**
    * In destination, opens location of source.
    */
-  equal() {
-    const { location } = this.getActiveTab();
-
-    const panelId = this.getOppositeId();
-    const tabId = this.getActiveTabId(panelId);
-
-    this.lsTab(tabId, location);
+  async equal() {
+    await this.lsTab(
+      this.getActiveTabId(this.getOppositeId()),
+      this.getActiveTab().location,
+    );
   }
 
   /**
@@ -389,47 +385,35 @@ class DirectoryService {
 
   /**
    * Gets content type of a given file, and apps that can open it.
-   *
    * @param {string} uri
-   * @param {(error?: Error, result?: { contentType: string | null, handlers: schema.FileHandler[] }) => void} callback
    */
-  getHandlers(uri, callback) {
-    gioService.queryInfo(this.File.new_for_uri(uri), (error, info) => {
-      if (!info) {
-        callback(error);
-        return;
-      }
+  async getHandlers(uri) {
+    const info = await gioService.queryInfo(this.File.new_for_uri(uri));
 
-      const contentType = info.get_content_type();
-      const apps = contentType
-        ? this.AppInfo.get_all_for_type(contentType)
-        : [];
-      const def = contentType
-        ? this.AppInfo.get_default_for_type(contentType, false)
-        : null;
-      if (def) {
-        apps.unshift(def);
-      }
+    const contentType = info.get_content_type();
+    const apps = contentType ? this.AppInfo.get_all_for_type(contentType) : [];
+    const def = contentType
+      ? this.AppInfo.get_default_for_type(contentType, false)
+      : null;
+    if (def) {
+      apps.unshift(def);
+    }
 
-      let handlers = apps.map((app) => {
+    const handlers = apps
+      .map((app) => {
         const icon = app.get_icon();
         return {
           commandline: app.get_commandline(),
           displayName: app.get_display_name(),
           icon: icon ? icon.to_string() : null,
         };
-      });
-
-      handlers = handlers.filter(
+      })
+      .filter(
         (x, i, xs) =>
-          !xs.slice(0, i).some((y) => (y.commandline = x.commandline)),
+          !xs.slice(0, i).some((y) => y.commandline == x.commandline),
       );
 
-      callback(undefined, {
-        contentType,
-        handlers,
-      });
-    });
+    return { contentType, handlers };
   }
 
   /**
@@ -504,12 +488,12 @@ class DirectoryService {
    * @param {number} tabId
    * @param {number} delta
    */
-  go(tabId, delta) {
+  async go(tabId, delta) {
     const panel = nullthrows(this.tabPanel(tabId));
-    if (panel.now + delta < panel.history.length) {
-      this.lsTab(tabId, nullthrows(panel.history[panel.now + delta]), () => {
-        panel.now = panel.now + delta;
-      });
+    const { history, now } = panel;
+    if (now + delta < history.length) {
+      await this.lsTab(tabId, nullthrows(history[now + delta]));
+      panel.now = now + delta;
     }
   }
 
@@ -538,7 +522,7 @@ class DirectoryService {
    *
    * @param {number=} panelId
    */
-  levelUp(panelId) {
+  async levelUp(panelId) {
     if (typeof panelId !== "number") {
       panelId = this.activePanelId;
     }
@@ -547,80 +531,55 @@ class DirectoryService {
     const { location } = this.getActiveTab(panelId);
     const nextLocation = File.new_for_uri(location).get_parent();
 
-    this.ls(nextLocation ? nextLocation.get_uri() : "file:///", tabId);
+    await this.ls(nextLocation ? nextLocation.get_uri() : "file:///", tabId);
   }
 
   /**
    * @param {string=} uri
    * @param {number=} tabId
    */
-  ls(uri, tabId) {
+  async ls(uri, tabId) {
     if (typeof uri !== "string") {
-      dialogService.prompt("List files at URI: ", "", (input) => {
-        if (!input) {
+      const input = await dialogService.prompt("List files at URI: ");
+      if (input?.indexOf("file:///") === 0) {
+        await this.ls(input);
+      } else if (input?.[0] === "/") {
+        await this.ls("file://" + input);
+        return;
+      } else if (input) {
+        let finalUri;
+        try {
+          finalUri = await placeService.mount(input);
+        } catch (error) {
+          dialogService.alert(String(error));
           return;
         }
-
-        if (input.indexOf("file:///") === 0) {
-          this.ls(input);
-          return;
-        }
-
-        if (input[0] === "/") {
-          this.ls("file://" + input);
-          return;
-        }
-
-        placeService.mount(input, (error, finalUri) => {
-          if (error) {
-            dialogService.alert(error.message);
-          } else {
-            this.ls(finalUri);
-            placeService.refresh();
-          }
-        });
-      });
-
+        await this.ls(finalUri);
+        await placeService.refresh();
+      }
       return;
     }
 
     const ensuredTabId = tabId === undefined ? this.getActiveTabId() : tabId;
 
-    this.lsTab(ensuredTabId, uri, (error) => {
-      if (error) {
-        dialogService.alert(error.message, () => {
-          if (nullthrows(this.tabs[ensuredTabId]).location !== "file:///") {
-            this.ls("file:///", tabId);
-          }
-        });
-
-        return;
+    try {
+      await this.lsTab(ensuredTabId, uri);
+    } catch (error) {
+      await dialogService.alert(String(error));
+      if (nullthrows(this.tabs[ensuredTabId]).location !== "file:///") {
+        await this.ls("file:///", tabId);
       }
-
-      this.pushLocation({ tabId: ensuredTabId, uri });
-    });
+      return;
+    }
+    this.pushLocation({ tabId: ensuredTabId, uri });
   }
 
   /**
    * @param {number} tabId
    * @param {string} uri
-   * @param {(error?: Error) => void} [callback]
    */
-  lsTab(tabId, uri, callback) {
-    gioService.ls(uri, (error, files) => {
-      if (!files) {
-        if (callback) {
-          callback(error);
-        }
-        return;
-      }
-      runInAction(() => {
-        this.setTab({ files, id: tabId, location: uri });
-        if (callback) {
-          callback();
-        }
-      });
-    });
+  async lsTab(tabId, uri) {
+    this.setTab({ files: await gioService.ls(uri), id: tabId, location: uri });
   }
 
   /** Shows file actions and progress of active workers. */
@@ -631,45 +590,39 @@ class DirectoryService {
   /**
    * Creates a child directory, prompting for name.
    */
-  mkdir() {
-    const location = this.getActiveTab().location;
-
-    dialogService.prompt("Name of the new dir:", "", (name) => {
-      if (!name) {
+  async mkdir() {
+    const { location } = this.getActiveTab();
+    const name = await dialogService.prompt("Name of the new dir:");
+    if (name) {
+      const uri = this.getChild(location, name);
+      try {
+        await gioService.mkdir(uri);
+      } catch (error) {
+        dialogService.alert(String(error));
         return;
       }
-
-      const uri = this.getChild(location, name);
-
-      gioService.mkdir(uri, (error) => {
-        if (error) {
-          dialogService.alert(error.message);
-          return;
-        }
-
-        this.refresh();
-      });
-    });
+      await this.refresh();
+    }
   }
 
-  mv() {
+  async mv() {
     const { destUri, uris, urisStr } = this.getOppositeUris();
     if (!uris.length) {
       dialogService.alert("Select a file.");
       return;
     }
-    dialogService.prompt(`Move ${urisStr} to:`, destUri, (finalDestUri) => {
-      if (finalDestUri) {
-        jobService.run(
-          {
-            destUri: GioUri.normalize(finalDestUri),
-            type: "mv",
-            uris,
-          },
-          this.refresh,
-        );
-      }
-    });
+    const finalDestUri = await dialogService.prompt(
+      `Move ${urisStr} to:`,
+      destUri,
+    );
+    if (finalDestUri) {
+      await jobService.run({
+        destUri: GioUri.normalize(finalDestUri),
+        type: "mv",
+        uris,
+      });
+      await this.refresh();
+    }
   }
 
   /**
@@ -688,34 +641,29 @@ class DirectoryService {
     this.setActiveTab(nullthrows(tabIds[index]));
   }
 
-  open() {
+  async open() {
     const { fileType, name, uri } = nullthrows(this.getCursor());
-
     if (name === "..") {
-      this.levelUp();
-      return;
-    }
-
-    if (fileType === FileType.DIRECTORY) {
-      this.ls(uri);
-      return;
-    }
-
-    this.getHandlers(uri, (error, result) => {
-      if (!result) {
+      await this.levelUp();
+    } else if (fileType === FileType.DIRECTORY) {
+      await this.ls(uri);
+    } else {
+      let result;
+      try {
+        result = await this.getHandlers(uri);
+      } catch (error) {
         dialogService.alert(String(error));
         return;
       }
 
       const { contentType, handlers } = result;
-
       if (!handlers.length) {
         dialogService.alert("No handlers registered for " + contentType + ".");
         return;
       }
 
       gioService.launch(nullthrows(handlers[0]), [uri]);
-    });
+    }
   }
 
   /**
@@ -724,12 +672,10 @@ class DirectoryService {
    * @param {number} panelId
    * @param {schema.Place} place
    */
-  openPlace(panelId, place) {
+  async openPlace(panelId, place) {
     if (!place.rootUri) {
-      placeService.mountUuid(nullthrows(place.uuid), () => {
-        this.openPlace(panelId, place);
-      });
-
+      await placeService.mountUuid(nullthrows(place.uuid));
+      await this.openPlace(panelId, place);
       return;
     }
 
@@ -738,8 +684,7 @@ class DirectoryService {
     const otherPlace = this.getActivePlace(other);
 
     this.setActivePanel(panelId);
-
-    this.ls(
+    await this.ls(
       otherPlace === place ? otherTab.location : place.rootUri,
       this.getActiveTabId(panelId),
     );
@@ -749,46 +694,42 @@ class DirectoryService {
    * Copies or cuts files into directory, depending on how the origin
    * app marked the list written to clipboard.
    */
-  paste() {
-    GioAsync(
-      (readyCallback) =>
-        this.clipboard.read_async(
-          ["x-special/gnome-copied-files"],
-          GLib.PRIORITY_DEFAULT,
-          null,
-          readyCallback,
-        ),
-      (result) => this.clipboard.read_finish(result),
-      (error, result) => {
-        if (!result) {
-          dialogService.alert(error.message);
-          return;
-        }
+  async paste() {
+    let result;
+    try {
+      result = await GioAsync(
+        (ready) =>
+          this.clipboard.read_async(
+            ["x-special/gnome-copied-files"],
+            GLib.PRIORITY_DEFAULT,
+            null,
+            ready,
+          ),
+        (result) => this.clipboard.read_finish(result),
+      );
+    } catch (error) {
+      dialogService.alert(String(error));
+      return;
+    }
 
-        const text = new TextDecoder().decode(
-          result[0].read_bytes(1048576, null),
-        );
-        if (!text) {
-          dialogService.alert("No text in clipboard.");
-          return;
-        }
+    const text = new TextDecoder().decode(result[0].read_bytes(1048576, null));
+    if (!text) {
+      dialogService.alert("No text in clipboard.");
+      return;
+    }
 
-        const [action, ...uris] = text.split("\n").filter((x) => !!x.length);
-        if (action != "copy" && action != "cut") {
-          dialogService.alert("No files have been copied or cut.");
-          return;
-        }
+    const [action, ...uris] = text.split("\n").filter((x) => !!x.length);
+    if (action != "copy" && action != "cut") {
+      dialogService.alert("No files have been copied or cut.");
+      return;
+    }
 
-        jobService.run(
-          {
-            destUri: this.getActiveTab().location,
-            type: action == "cut" ? "mv" : "cp",
-            uris,
-          },
-          this.refresh,
-        );
-      },
-    );
+    await jobService.run({
+      destUri: this.getActiveTab().location,
+      type: action == "cut" ? "mv" : "cp",
+      uris,
+    });
+    await this.refresh();
   }
 
   /**
@@ -824,7 +765,7 @@ class DirectoryService {
    *
    * @param {{ message: string }=} error
    */
-  refresh(error) {
+  async refresh(error) {
     if (error && "message" in error) {
       // The "message" check is needed because this method be called by
       // button signal, passing button as first argument, which should
@@ -835,10 +776,11 @@ class DirectoryService {
 
     const panel0TabId = nullthrows(this.panels[0]).activeTabId;
     const panel1TabId = nullthrows(this.panels[1]).activeTabId;
-
-    this.lsTab(panel0TabId, nullthrows(this.tabs[panel0TabId]).location);
-    this.lsTab(panel1TabId, nullthrows(this.tabs[panel1TabId]).location);
-    placeService.refresh();
+    await Promise.all([
+      this.lsTab(panel0TabId, nullthrows(this.tabs[panel0TabId]).location),
+      this.lsTab(panel1TabId, nullthrows(this.tabs[panel1TabId]).location),
+    ]);
+    await placeService.refresh();
   }
 
   /**
@@ -869,38 +811,26 @@ class DirectoryService {
   }
 
   /** Removes files, prompting for confirmation. */
-  rm() {
+  async rm() {
     const uris = this.getSelectedUris();
-
     if (!uris.length) {
       dialogService.alert("Select a file.");
       return;
     }
 
-    const urisStr = this.formatUris();
-
-    dialogService.confirm(
-      "Are you sure you want to remove " + urisStr + "?",
-      (response) => {
-        if (!response) {
-          return;
-        }
-
-        jobService.run(
-          {
-            destUri: "",
-            type: "rm",
-            uris,
-          },
-          this.refresh,
-        );
-      },
-    );
+    if (
+      await dialogService.confirm(
+        "Are you sure you want to remove " + this.formatUris() + "?",
+      )
+    ) {
+      await jobService.run({ destUri: "", type: "rm", uris });
+      await this.refresh();
+    }
   }
 
   /** @param {number} panelId */
-  root(panelId) {
-    this.ls(
+  async root(panelId) {
+    await this.ls(
       nullthrows(
         nullthrows(placeService.getActive(this.getActiveTab(panelId).location))
           .rootUri,
@@ -963,21 +893,20 @@ class DirectoryService {
   }
 
   /** Selects files, prompting for name pattern. */
-  selectGlob() {
-    dialogService.prompt("Pattern:", "", (pattern) => {
-      if (pattern) {
-        const tabId = this.getActiveTabId();
-        const tab = this.getActiveTab();
-        const files = this.getVisibleTabFiles(tabId);
-        tab.selected = files
-          .map((file, i) =>
-            GLib.pattern_match_simple(pattern, file.name)
-              ? i
-              : tab.selected.indexOf(i),
-          )
-          .filter((i) => i !== -1 && nullthrows(files[i]).name != "..");
-      }
-    });
+  async selectGlob() {
+    const pattern = await dialogService.prompt("Pattern:");
+    if (pattern) {
+      const tabId = this.getActiveTabId();
+      const tab = this.getActiveTab();
+      const files = this.getVisibleTabFiles(tabId);
+      tab.selected = files
+        .map((file, i) =>
+          GLib.pattern_match_simple(pattern, file.name)
+            ? i
+            : tab.selected.indexOf(i),
+        )
+        .filter((i) => i !== -1 && nullthrows(files[i]).name != "..");
+    }
   }
 
   /**
@@ -1084,15 +1013,15 @@ class DirectoryService {
   /**
    * Opens source location in destination panel, and vice versa.
    */
-  swap() {
+  async swap() {
     const panel0TabId = nullthrows(this.panels[0]).activeTabId;
     const panel1TabId = nullthrows(this.panels[1]).activeTabId;
 
     const { location } = nullthrows(this.tabs[panel0TabId]);
     const { location: location1 } = nullthrows(this.tabs[panel1TabId]);
 
-    this.lsTab(panel0TabId, location1);
-    this.lsTab(panel1TabId, location);
+    await this.lsTab(panel0TabId, location1);
+    await this.lsTab(panel1TabId, location);
   }
 
   /**
@@ -1140,25 +1069,19 @@ class DirectoryService {
    * Creates file in directory, prompting for name. If exists, bumps
    * modification time.
    */
-  touch() {
+  async touch() {
     const location = this.getActiveTab().location;
-
-    dialogService.prompt("Name of the new file:", "", (name) => {
-      if (!name) {
+    const name = await dialogService.prompt("Name of the new file:");
+    if (name) {
+      const uri = this.getChild(location, name);
+      try {
+        await gioService.touch(uri);
+      } catch (error) {
+        dialogService.alert(String(error));
         return;
       }
-
-      const uri = this.getChild(location, name);
-
-      gioService.touch(uri, (error) => {
-        if (error) {
-          dialogService.alert(error.message);
-          return;
-        }
-
-        this.refresh();
-      });
-    });
+      await this.refresh();
+    }
   }
 
   /** Opens file in terminal, with PAGER environment variable. */

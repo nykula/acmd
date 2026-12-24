@@ -3,7 +3,7 @@ const { ResponseType } = require("gi://Gtk");
 const { dialogService } = require("../app/dialogService");
 const { expect, test } = require("../lib/test");
 
-test("alerts", () => {
+test("alerts", async () => {
   const originalWin = dialogService.win;
   dialogService.win = /** @type {any}*/ ({});
 
@@ -17,35 +17,13 @@ test("alerts", () => {
   };
   dialogService.MessageDialog = MessageDialog;
 
-  dialogService.alert("Success.");
+  await dialogService.alert("Success.");
 
   dialogService.MessageDialog = originalMessageDialog;
   dialogService.win = originalWin;
 });
 
-test("alerts, with callback", () => {
-  const originalWin = dialogService.win;
-  dialogService.win = /** @type {any}*/ ({});
-
-  const originalMessageDialog = dialogService.MessageDialog;
-  /** @type {any} */
-  const MessageDialog = class {
-    connect() {
-      this.destroy = () => {};
-      this.show = arguments[arguments.length - 1];
-    }
-  };
-  dialogService.MessageDialog = MessageDialog;
-
-  const callback = expect.createSpy();
-  dialogService.alert("Success.", callback);
-  expect(callback).toHaveBeenCalled();
-
-  dialogService.MessageDialog = originalMessageDialog;
-  dialogService.win = originalWin;
-});
-
-test("confirms", () => {
+test("confirms", async () => {
   const originalWin = dialogService.win;
   dialogService.win = /** @type {any}*/ ({});
 
@@ -61,15 +39,13 @@ test("confirms", () => {
   };
   dialogService.MessageDialog = MessageDialog;
 
-  const callback = expect.createSpy();
-  dialogService.confirm("Really?", callback);
-  expect(callback).toHaveBeenCalledWith(true);
+  expect(await dialogService.confirm("Really?")).toBe(true);
 
   dialogService.MessageDialog = originalMessageDialog;
   dialogService.win = originalWin;
 });
 
-test("confirms, false if no", () => {
+test("confirms, false if no", async () => {
   const originalWin = dialogService.win;
   dialogService.win = /** @type {any}*/ ({});
 
@@ -86,38 +62,13 @@ test("confirms, false if no", () => {
   dialogService.MessageDialog = MessageDialog;
 
   const callback = expect.createSpy();
-  dialogService.confirm("Really?", callback);
-  expect(callback).toHaveBeenCalledWith(false);
+  expect(await dialogService.confirm("Really?")).toBe(false);
 
   dialogService.MessageDialog = originalMessageDialog;
   dialogService.win = originalWin;
 });
 
-test("confirms, null if closed", () => {
-  const originalWin = dialogService.win;
-  dialogService.win = /** @type {any}*/ ({});
-
-  const originalMessageDialog = dialogService.MessageDialog;
-  /** @type {any} */
-  const MessageDialog = class {
-    connect() {
-      const handleResponse = arguments[arguments.length - 1];
-
-      this.destroy = () => {};
-      this.show = () => handleResponse(this, "Something else");
-    }
-  };
-  dialogService.MessageDialog = MessageDialog;
-
-  const callback = expect.createSpy();
-  dialogService.confirm("Really?", callback);
-  expect(callback).toHaveBeenCalledWith(null);
-
-  dialogService.MessageDialog = originalMessageDialog;
-  dialogService.win = originalWin;
-});
-
-test("prompts, handling enter key", () => {
+test("prompts, handling enter key", async () => {
   const originalWin = dialogService.win;
   dialogService.win = /** @type {any}*/ ({});
 
@@ -152,16 +103,14 @@ test("prompts, handling enter key", () => {
   dialogService.Entry = Entry;
   dialogService.MessageDialog = MessageDialog;
 
-  const callback = expect.createSpy();
-  dialogService.prompt("Where?", "", callback);
-  expect(callback).toHaveBeenCalledWith("file:///");
+  expect(await dialogService.prompt("Where?")).toBe("file:///");
 
   dialogService.Entry = originalEntry;
   dialogService.MessageDialog = originalMessageDialog;
   dialogService.win = originalWin;
 });
 
-test("prompts, handling ok button", () => {
+test("prompts, handling ok button", async () => {
   const originalWin = dialogService.win;
   dialogService.win = /** @type {any}*/ ({});
 
@@ -191,16 +140,14 @@ test("prompts, handling ok button", () => {
   dialogService.Entry = Entry;
   dialogService.MessageDialog = MessageDialog;
 
-  const callback = expect.createSpy();
-  dialogService.prompt("Where?", "", callback);
-  expect(callback).toHaveBeenCalledWith("file:///");
+  expect(await dialogService.prompt("Where?")).toBe("file:///");
 
   dialogService.Entry = originalEntry;
   dialogService.MessageDialog = originalMessageDialog;
   dialogService.win = originalWin;
 });
 
-test("prompts, null if cancelled", () => {
+test("prompts, null if cancelled", async () => {
   const originalWin = dialogService.win;
   dialogService.win = /** @type {any}*/ ({});
 
@@ -230,16 +177,14 @@ test("prompts, null if cancelled", () => {
   dialogService.Entry = Entry;
   dialogService.MessageDialog = MessageDialog;
 
-  const callback = expect.createSpy();
-  dialogService.prompt("Where?", "", callback);
-  expect(callback).toHaveBeenCalledWith(null);
+  expect(await dialogService.prompt("Where?")).toBe(null);
 
   dialogService.Entry = originalEntry;
   dialogService.MessageDialog = originalMessageDialog;
   dialogService.win = originalWin;
 });
 
-test("prompts, null if closed", () => {
+test("prompts, null if closed", async () => {
   const originalWin = dialogService.win;
   dialogService.win = /** @type {any}*/ ({});
 
@@ -269,9 +214,7 @@ test("prompts, null if closed", () => {
   dialogService.Entry = Entry;
   dialogService.MessageDialog = MessageDialog;
 
-  const callback = expect.createSpy();
-  dialogService.prompt("Where?", "", callback);
-  expect(callback).toHaveBeenCalledWith(null);
+  expect(await dialogService.prompt("Where?")).toBe(null);
 
   dialogService.Entry = originalEntry;
   dialogService.MessageDialog = originalMessageDialog;

@@ -112,11 +112,9 @@ class ActionBarItemInner extends Component {
   }
 
   /** @param {{ uris: string[] }} ev */
-  handleRmDrop(ev) {
-    jobService.run(
-      { destUri: "", type: "rm", uris: ev.uris },
-      directoryService.refresh,
-    );
+  async handleRmDrop(ev) {
+    await jobService.run({ destUri: "", type: "rm", uris: ev.uris });
+    await directoryService.refresh();
   }
 
   handleRmPressed() {

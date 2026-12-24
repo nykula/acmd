@@ -12,11 +12,9 @@ const {
 } = require("gi://Gio");
 const GLib = require("gi://GLib");
 const { PRIORITY_DEFAULT } = GLib;
-const { map, parallel } = require("async");
 const { MenuButton, Popover } = require("gi://Gtk");
 const { action, computed, decorate, observable, runInAction } = require("mobx");
 const nullthrows = require("nullthrows").default;
-const Uri = require("url-parse");
 
 const { autoBind } = require("../lib/autoBind");
 const { GioIcon } = require("../lib/GioIcon");
@@ -162,23 +160,21 @@ class PlaceService {
   /**
    * @private
    * @param {File} file
-   * @param {(error?: Error, mount?: Mount) => void} callback
    */
-  findEnclosingMount(file, callback) {
-    GioAsync(
-      (readyCallback) =>
-        file.find_enclosing_mount_async(PRIORITY_DEFAULT, null, readyCallback),
-
-      (result) => file.find_enclosing_mount_finish(result),
-
-      (error, mount) => {
-        if (!mount && error.toString().indexOf("Gio.IOErrorEnum") === 0) {
-          callback();
-        } else {
-          callback(error, mount);
-        }
-      },
-    );
+  async findEnclosingMount(file) {
+    let mount;
+    try {
+      mount = await GioAsync(
+        (ready) =>
+          file.find_enclosing_mount_async(PRIORITY_DEFAULT, null, ready),
+        (result) => file.find_enclosing_mount_finish(result),
+      );
+    } catch (error) {
+      if (String(error).indexOf("Gio.IOErrorEnum") != 0) {
+        throw error;
+      }
+    }
+    return mount;
   }
 
   /**
@@ -233,21 +229,14 @@ class PlaceService {
 
   /**
    * Mounts a remote place, such as SFTP.
-   *
    * @param {string} uriStr
-   * @param {(error: Error | undefined, uri: string | undefined) => void} callback
    */
-  mount(uriStr, callback) {
-    const uri = Uri(uriStr);
-    const { auth, host, password, username } = uri;
-
-    if (!uri.pathname) {
-      uri.set("pathname", "/");
-    }
+  async mount(uriStr) {
+    const uri = new URL(uriStr);
+    const { host, password, username } = uri;
 
     const mountOperation = new this.MountOperation();
-
-    if ((username && password) || auth === username + ":") {
+    if (username) {
       mountOperation.connect("ask-password", () => {
         mountOperation.set_domain(host);
         mountOperation.set_username(username);
@@ -255,138 +244,92 @@ class PlaceService {
         mountOperation.reply(MountOperationResult.HANDLED);
       });
     }
+    uri.password = "";
 
-    uri.set("password", "");
     const gFile = this.File.new_for_uri(uri.toString());
-    gFile.mount_enclosing_volume(
-      MountMountFlags.NONE,
-      mountOperation,
-      null,
-      (_, result) => {
-        try {
-          gFile.mount_enclosing_volume_finish(result);
-        } catch (error) {
-          callback(/** @type {Error} */ (error), undefined);
-          return;
-        }
-        callback(undefined, uri.toString());
-      },
+    await GioAsync(
+      (ready) =>
+        gFile.mount_enclosing_volume(
+          MountMountFlags.NONE,
+          mountOperation,
+          null,
+          ready,
+        ),
+      (result) => gFile.mount_enclosing_volume_finish(result),
     );
+    return uri.toString();
   }
 
   /**
    * Mounts a local volume.
-   *
    * @param {string} uuid
-   * @param {() => void} callback
    */
-  mountUuid(uuid, callback) {
-    const gVolMon = this.VolumeMonitor.get();
-
-    for (const gVolume of gVolMon.get_volumes()) {
-      if (gVolume.get_identifier("uuid") !== uuid) {
-        continue;
+  async mountUuid(uuid) {
+    for (const gVolume of this.VolumeMonitor.get().get_volumes()) {
+      if (gVolume.get_identifier("uuid") == uuid) {
+        await new Promise((resolve) => {
+          gVolume.mount(
+            MountMountFlags.NONE,
+            new this.MountOperation(),
+            null,
+            resolve,
+          );
+        });
+        break;
       }
-
-      const mountOperation = new this.MountOperation();
-
-      gVolume.mount(MountMountFlags.NONE, mountOperation, null, () => {
-        callback();
-      });
-
-      break;
     }
   }
 
   /**
    * @private
    * @param {File} file
-   * @param {(error?: Error, info?: FileInfo) => void} callback
    */
-  queryFileInfo(file, callback) {
-    GioAsync(
-      (readyCallback) =>
-        file.query_info_async(
-          "standard::*",
-          FileQueryInfoFlags.NONE,
-          PRIORITY_DEFAULT,
-          null,
-          readyCallback,
-        ),
-
-      (result) => file.query_info_finish(result),
-
-      callback,
-    );
-  }
-
-  /**
-   * @private
-   * @param {File} file
-   * @param {(error?: Error, info?: FileInfo) => void} callback
-   */
-  queryFilesystemInfo(file, callback) {
-    GioAsync(
-      (readyCallback) =>
+  queryFilesystemInfo(file) {
+    return GioAsync(
+      (ready) =>
         file.query_filesystem_info_async(
           "filesystem::*,mountable::*,standard::icon",
           PRIORITY_DEFAULT,
           null,
-          readyCallback,
+          ready,
         ),
-
       (result) => file.query_filesystem_info_finish(result),
-
-      callback,
     );
   }
 
   /**
    * Gets a places list from system.
    */
-  refresh() {
-    parallel(
-      [
-        this.refreshDrives,
-        this.refreshHome,
-        this.refreshMounts,
-        this.refreshRoot,
-        this.refreshSpecials,
-        this.refreshTrash,
-      ],
-
-      (error) => {
-        if (error) {
-          console.error(error);
-        }
-      },
-    );
+  async refresh() {
+    try {
+      await Promise.all([
+        this.refreshDrives(),
+        this.refreshHome(),
+        this.refreshMounts(),
+        this.refreshRoot(),
+        this.refreshSpecials(),
+        this.refreshTrash(),
+      ]);
+    } catch (error) {
+      console.error(error);
+    }
   }
 
-  /**
-   * @private
-   * @param {(error: Error | undefined) => void} callback
-   */
-  refreshDrives(callback) {
+  /** @private */
+  async refreshDrives() {
     const gVolMon = this.VolumeMonitor.get();
-
     /** @type {Volume[]} */
     const volumes = [];
-
     for (const drive of gVolMon.get_connected_drives()) {
       for (const volume of drive.get_volumes()) {
         volumes.push(volume);
       }
     }
-
-    map(
-      volumes,
-
-      (volume, next) => {
+    this.drives = await Promise.all(
+      volumes.map(async (volume) => {
         const label = volume.get_identifier("label");
         const uuid = volume.get_identifier("uuid");
         const gMount = volume.get_mount();
-
         /** @type {Place} */
         const place = {
           canUnmount: !!gMount,
@@ -399,116 +342,66 @@ class PlaceService {
           rootUri: gMount ? gMount.get_root().get_uri() : null,
           uuid,
         };
-
-        next(undefined, place);
-      },
-
-      (error, places) => {
-        if (error) {
-          callback(error);
-          return;
-        }
-
-        runInAction(() => {
-          this.drives = places || [];
-        });
-
-        callback(undefined);
-      },
+        return place;
+      }),
     );
   }
 
   /**
    * @private
    * @param {File} file
-   * @param {(error?: Error, place?: Place) => void} callback
    */
-  refreshFile(file, callback) {
-    parallel(
-      [
-        (next) => this.findEnclosingMount(file, next),
-        (next) => this.queryFileInfo(file, next),
-        (next) => this.queryFilesystemInfo(file, next),
-      ],
-
-      (error, results) => {
-        if (error) {
-          callback(error);
-          return;
-        }
-
-        const [mount, info, fsInfo] =
-          /** @type {[Mount, FileInfo, FileInfo]} */ (results);
-
-        const gIcon = info.get_icon();
-        const icon = gIcon ? GioIcon.stringify(gIcon) : undefined;
-
-        callback(undefined, {
-          canUnmount: false,
-          filesystemFree: this.getFilesystemFree(fsInfo),
-          filesystemSize: this.getFilesystemSize(fsInfo),
-          icon: icon || "folder",
-          iconType: icon ? "GICON" : "ICON_NAME",
-          isShadowed: false,
-          name: info.get_display_name(),
-          rootUri: mount ? mount.get_root().get_uri() : file.get_uri(),
-          uuid: mount ? mount.get_uuid() : null,
-        });
-      },
-    );
+  async refreshFile(file) {
+    /** @type {[Mount, FileInfo, FileInfo]} */
+    const [mount, info, fsInfo] = await Promise.all([
+      this.findEnclosingMount(file),
+      GioAsync(
+        (ready) =>
+          file.query_info_async(
+            "standard::*",
+            FileQueryInfoFlags.NONE,
+            PRIORITY_DEFAULT,
+            null,
+            ready,
+          ),
+        (result) => file.query_info_finish(result),
+      ),
+      this.queryFilesystemInfo(file),
+    ]);
+    const gIcon = info.get_icon();
+    const icon = gIcon ? GioIcon.stringify(gIcon) : undefined;
+    /** @type {Place} */
+    const place = {
+      canUnmount: false,
+      filesystemFree: this.getFilesystemFree(fsInfo),
+      filesystemSize: this.getFilesystemSize(fsInfo),
+      icon: icon || "folder",
+      iconType: icon ? "GICON" : "ICON_NAME",
+      isShadowed: false,
+      name: info.get_display_name(),
+      rootUri: mount ? mount.get_root().get_uri() : file.get_uri(),
+      uuid: mount ? mount.get_uuid() : null,
+    };
+    return place;
   }
 
-  /**
-   * @private
-   * @param {(error?: Error) => void} callback
-   */
-  refreshHome(callback) {
+  /** @private */
+  async refreshHome() {
     const path = this.GLib.get_home_dir();
-
-    if (!path) {
-      callback();
-      return;
+    if (path) {
+      this.home = await this.refreshFile(File.new_for_path(path));
     }
-
-    const file = File.new_for_path(path);
-
-    this.refreshFile(file, (error, place) => {
-      if (!place) {
-        callback(error);
-        return;
-      }
-
-      runInAction(() => {
-        this.home = place;
-      });
-
-      callback();
-    });
   }
 
-  /**
-   * @private
-   * @param {(error?: Error) => void} callback
-   */
-  refreshMounts(callback) {
-    const gVolMon = this.VolumeMonitor.get();
-    const mounts = gVolMon.get_mounts();
-
-    map(
-      mounts,
-
-      (mount, next) => {
-        const root = mount.get_root();
-
-        this.queryFilesystemInfo(root, (error, info) => {
-          if (!info) {
-            next(error);
-            return;
-          }
-
+  async refreshMounts() {
+    this.mounts = await Promise.all(
+      this.VolumeMonitor.get()
+        .get_mounts()
+        .map(async (mount) => {
+          const root = mount.get_root();
+          const info = await this.queryFilesystemInfo(root);
           const gIcon = info.get_icon();
           const icon = gIcon ? GioIcon.stringify(gIcon) : undefined;
-
           /** @type {Place} */
           const place = {
             canUnmount: info.get_attribute_boolean("mountable::can-unmount"),
@@ -521,115 +414,73 @@ class PlaceService {
             rootUri: root.get_uri(),
             uuid: mount.get_uuid(),
           };
-
-          next(undefined, place);
-        });
-      },
-
-      (error, places) => {
-        if (!places) {
-          callback(/** @type {Error} */ (error));
-          return;
-        }
-
-        runInAction(() => {
-          this.mounts = places;
-        });
-
-        callback();
-      },
+          return place;
+        }),
     );
   }
 
-  /**
-   * @private
-   * @param {(error?: Error) => void} callback
-   */
-  refreshRoot(callback) {
-    const file = this.File.new_for_uri("file:///");
-
-    this.queryFilesystemInfo(file, (error, info) => {
-      if (!info) {
-        callback(error);
-        return;
-      }
-
-      /** @type {Place} */
-      const place = {
-        canUnmount: false,
-        filesystemFree: this.getFilesystemFree(info),
-        filesystemSize: this.getFilesystemSize(info),
-        icon: "computer",
-        iconType: "ICON_NAME",
-        isShadowed: false,
-        name: "/",
-        rootUri: "file:///",
-        uuid: null,
-      };
-
-      runInAction(() => {
-        this.root = place;
-      });
-
-      callback();
-    });
+  /** @private */
+  async refreshRoot() {
+    const info = await this.queryFilesystemInfo(
+      this.File.new_for_uri("file:///"),
+    );
+    /** @type {Place} */
+    const place = {
+      canUnmount: false,
+      filesystemFree: this.getFilesystemFree(info),
+      filesystemSize: this.getFilesystemSize(info),
+      icon: "computer",
+      iconType: "ICON_NAME",
+      isShadowed: false,
+      name: "/",
+      rootUri: "file:///",
+      uuid: null,
+    };
+    this.root = place;
   }
 
-  /**
-   * @private
-   * @param {(error?: Error) => void} callback
-   */
-  refreshSpecials(callback) {
+  /** @private */
+  async refreshSpecials() {
     /** @type {File[]} */
     const files = [];
     const count = this.GLib.UserDirectory.N_DIRECTORIES;
-
     for (let i = 0; i < count; i++) {
       const path = this.GLib.get_user_special_dir(i);
-
       if (path) {
         files.push(File.new_for_path(path));
       }
     }
-
-    map(files, this.refreshFile, (error, places) => {
-      if (error) {
-        callback(error);
-        return;
-      }
-
-      runInAction(() => {
-        this.specials = /** @type {any} */ (places);
-      });
-
-      callback();
-    });
+    this.specials = (
+      await Promise.all(
+        files.map(async (file) => {
+          let place;
+          try {
+            place = await this.refreshFile(file);
+          } catch (error) {
+            if (String(error).indexOf("Gio.IOErrorEnum") != 0) {
+              throw error;
+            }
+            return [];
+          }
+          return place;
+        }),
+      )
+    ).flat();
   }
 
-  /**
-   * @private
-   * @param {(error?: Error, place?: Place) => void} callback
-   */
-  refreshTrash(callback) {
+  /** @private */
+  async refreshTrash() {
     const file = File.new_for_uri("trash://");
-
-    this.refreshFile(file, (error, place) => {
-      if (!place && String(error).indexOf("Gio.IOErrorEnum") === 0) {
-        callback();
+    let place;
+    try {
+      place = await this.refreshFile(file);
+    } catch (error) {
+      if (String(error).indexOf("Gio.IOErrorEnum") == 0) {
         return;
       }
-
-      if (!place) {
-        callback(error);
-        return;
-      }
-
-      runInAction(() => {
-        this.trash = place;
-      });
-
-      callback();
-    });
+      throw error;
+    }
+    this.trash = place;
   }
 
   /**
@@ -661,16 +512,13 @@ class PlaceService {
 
   /**
    * Unmounts a place.
-   *
    * @param {string} uri
-   * @param {() => void} callback
    */
-  unmount(uri, callback) {
-    const gFile = this.File.new_for_uri(uri);
-    const gMount = gFile.find_enclosing_mount(null);
-
-    gMount.unmount(MountUnmountFlags.NONE, null, () => {
-      callback();
+  async unmount(uri) {
+    await new Promise((resolve) => {
+      this.File.new_for_uri(uri)
+        .find_enclosing_mount(null)
+        .unmount(MountUnmountFlags.NONE, null, resolve);
     });
   }
 }

@@ -10,31 +10,30 @@ const {
 } = Gio;
 const GLib = require("gi://GLib");
 const { MAXINT32, PRIORITY_DEFAULT } = GLib;
-const { waterfall } = require("async");
 const nullthrows = require("nullthrows").default;
 
 const { autoBind } = require("../lib/autoBind");
 const schema = require("./schema");
 
 /**
- * Calls an async method on a Gio object, given a Node-style callback.
+ * Makes JS promise out of Gio async function.
  *
- * @param {(readyCallback: (_: any, result: Gio.AsyncResult) => void) => void} start
- * @param {(asyncResult: Gio.AsyncResult) => any} finish
- * @param {(error?: any, result?: any) => void} callback
+ * @template T
+ * @param {(ready: (_: any, result: Gio.AsyncResult) => void) => void} start
+ * @param {(asyncResult: Gio.AsyncResult) => T} finish
  */
-function GioAsync(start, finish, callback) {
-  start((_, asyncResult) => {
-    let result;
-
-    try {
-      result = finish(asyncResult);
-    } catch (error) {
-      callback(error);
-      return;
-    }
-
-    callback(undefined, result);
+function GioAsync(start, finish) {
+  return new Promise((resolve, reject) => {
+    start((_, asyncResult) => {
+      let result;
+      try {
+        result = finish(asyncResult);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      resolve(result);
+    });
   });
 }
 exports.GioAsync = GioAsync;
@@ -89,36 +88,19 @@ class GioService {
 
   /**
    * Runs a subprocess and returns its output.
-   *
    * @param {string[]} argv
-   * @param {(error?: Error, stdout?: string) => void} [callback]
    */
-  communicate(argv, callback) {
+  async communicate(argv) {
     const subprocess = new this.Gio.Subprocess({
       argv,
       flags: SubprocessFlags.STDOUT_PIPE,
     });
-
-    subprocess.init(null);
-
-    GioAsync(
-      (readyCallback) =>
-        subprocess.communicate_utf8_async(null, null, readyCallback),
-
+    /** @type {[boolean, string | null]} */
+    const [, stdout] = await GioAsync(
+      (ready) => subprocess.communicate_utf8_async(null, null, ready),
       (result) => subprocess.communicate_utf8_finish(result),
-
-      (error, result) => {
-        if (!result) {
-          if (callback) {
-            callback(error);
-          }
-          return;
-        }
-        if (callback) {
-          callback(undefined, /** @type {string} */ (result[1]));
-        }
-      },
     );
+    return stdout;
   }
 
   /**
@@ -157,108 +139,51 @@ class GioService {
 
   /**
    * Lists every file in a given directory.
-   *
    * @param {string} uri
-   * @param {(error?: Error, files?: schema.File[]) => void} callback
    */
-  ls(uri, callback) {
-    /**
-     * @type {schema.File[]}
-     */
-    let files = [];
-
+  async ls(uri) {
     const dir = this.Gio.File.new_for_uri(uri);
+    const selfFile = mapGFileInfoToFile(await this.queryInfo(dir));
+    selfFile.displayName = ".";
+    selfFile.mountUri = this.getMountUri(dir);
+    selfFile.name = ".";
+    selfFile.uri = dir.get_uri();
+    const files = [selfFile];
+
     const parent = dir.get_parent();
+    const parentInfo = parent ? await this.queryInfo(parent) : undefined;
+    if (parent && parentInfo) {
+      const parentFile = mapGFileInfoToFile(parentInfo);
+      parentFile.displayName = "..";
+      parentFile.name = "..";
+      parentFile.icon = "go-up";
+      parentFile.iconType = "ICON_NAME";
+      parentFile.uri = parent.get_uri();
+      files.push(parentFile);
+    }
 
-    /**
-     * @param {any} _callback
-     */
-    const handleRequest = (_callback) => {
-      this.queryInfo(dir, _callback);
-    };
-
-    /**
-     * @param {Gio.FileInfo} selfInfo
-     * @param {any} _callback
-     */
-    const handleSelf = (selfInfo, _callback) => {
-      const selfFile = mapGFileInfoToFile(selfInfo);
-      selfFile.displayName = ".";
-      selfFile.mountUri = this.getMountUri(dir);
-      selfFile.name = ".";
-      selfFile.uri = dir.get_uri();
-      files = [selfFile];
-
-      if (!parent) {
-        _callback(null, null);
-        return;
-      }
-
-      this.queryInfo(parent, _callback);
-    };
-
-    /**
-     * @param {Gio.FileInfo} parentInfo
-     * @param {any} _callback
-     */
-    const handleParent = (parentInfo, _callback) => {
-      if (parentInfo) {
-        const parentFile = mapGFileInfoToFile(parentInfo);
-        parentFile.displayName = "..";
-        parentFile.name = "..";
-        parentFile.icon = "go-up";
-        parentFile.iconType = "ICON_NAME";
-        parentFile.uri = /** @type {Gio.File} */ (parent).get_uri();
-        files = files.concat(parentFile);
-      }
-
-      GioAsync(
-        (readyCallback) =>
-          dir.enumerate_children_async(
-            this.fileAttributes,
-            FileQueryInfoFlags.NONE,
-            PRIORITY_DEFAULT,
-            null,
-            readyCallback,
-          ),
-
-        (result) => dir.enumerate_children_finish(result),
-
-        _callback,
-      );
-    };
-
-    /**
-     * @param {Gio.FileEnumerator} enumerator
-     * @param {any} _callback
-     */
-    const handleChildren = (enumerator, _callback) => {
-      GioAsync(
-        (readyCallback) =>
-          enumerator.next_files_async(
-            MAXINT32,
-            PRIORITY_DEFAULT,
-            null,
-            readyCallback,
-          ),
-
-        (result) => enumerator.next_files_finish(result),
-
-        _callback,
-      );
-    };
-
-    /**
-     * @param {Gio.FileInfo[]} list
-     * @param {any} _callback
-     */
-    const handleInfos = (list, _callback) => {
-      files = files.concat(list.map(mapGFileInfoToFile));
-      _callback(null, files);
-    };
+    /** @type {Gio.FileEnumerator} enumerator */
+    const enumerator = await GioAsync(
+      (ready) =>
+        dir.enumerate_children_async(
+          this.fileAttributes,
+          FileQueryInfoFlags.NONE,
+          PRIORITY_DEFAULT,
+          null,
+          ready,
+        ),
+      (result) => dir.enumerate_children_finish(result),
+    );
+    /** @type {Gio.FileInfo[]} */
+    const list = await GioAsync(
+      (ready) =>
+        enumerator.next_files_async(MAXINT32, PRIORITY_DEFAULT, null, ready),
+      (result) => enumerator.next_files_finish(result),
+    );
+    return [...files, ...list.map(mapGFileInfoToFile)];
 
     /** @param {Gio.FileInfo} gFileInfo */
-    const mapGFileInfoToFile = (gFileInfo) => {
+    function mapGFileInfoToFile(gFileInfo) {
       const mode = gFileInfo.get_attribute_as_string("unix::mode");
       const name = gFileInfo.get_name();
 
@@ -281,53 +206,38 @@ class GioService {
       };
 
       return file;
-    };
-
-    waterfall(
-      [handleRequest, handleSelf, handleParent, handleChildren, handleInfos],
-      /** @type {any} FIXME */ (callback),
-    );
+    }
   }
 
   /**
    * Creates a directory.
-   *
    * @param {string} uri
-   * @param {(error: Error) => void} callback
    */
-  mkdir(uri, callback) {
+  async mkdir(uri) {
     const file = this.Gio.File.new_for_uri(uri);
-
-    GioAsync(
-      (readyCallback) =>
-        file.make_directory_async(PRIORITY_DEFAULT, null, readyCallback),
-
+    await GioAsync(
+      (ready) => file.make_directory_async(PRIORITY_DEFAULT, null, ready),
       (result) => file.make_directory_finish(result),
-
-      callback,
     );
   }
 
   /**
    * Returns information about file.
-   *
    * @param {Gio.File} file
-   * @param {(error?: Error, info?: Gio.FileInfo) => void} callback
    */
-  queryInfo(file, callback) {
-    GioAsync(
-      (readyCallback) =>
-        file.query_info_async(
-          this.fileAttributes,
-          FileQueryInfoFlags.NONE,
-          PRIORITY_DEFAULT,
-          null,
-          readyCallback,
-        ),
-
-      (result) => file.query_info_finish(result),
-
-      callback,
+  queryInfo(file) {
+    return /** @type {Promise<Gio.FileInfo>} */ (
+      GioAsync(
+        (ready) =>
+          file.query_info_async(
+            this.fileAttributes,
+            FileQueryInfoFlags.NONE,
+            PRIORITY_DEFAULT,
+            null,
+            ready,
+          ),
+        (result) => file.query_info_finish(result),
+      )
     );
   }
 
@@ -350,25 +260,14 @@ class GioService {
 
   /**
    * Creates a file.
-   *
    * @param {string} uri
-   * @param {(error: Error) => void} callback
    */
-  touch(uri, callback) {
+  async touch(uri) {
     const file = this.Gio.File.new_for_uri(uri);
-
-    GioAsync(
-      (readyCallback) =>
-        file.create_async(
-          FileCreateFlags.NONE,
-          PRIORITY_DEFAULT,
-          null,
-          readyCallback,
-        ),
-
+    await GioAsync(
+      (ready) =>
+        file.create_async(FileCreateFlags.NONE, PRIORITY_DEFAULT, null, ready),
       (result) => file.create_finish(result),
-
-      callback,
     );
   }
 }

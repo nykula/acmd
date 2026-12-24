@@ -102,36 +102,33 @@ class JobService {
 
   /**
    * Spawns a worker. Returns its pid. Calls back on error or success.
-   *
    * @param {WorkerProps} props
-   * @param {(error: { message: string } | undefined) => void} [callback]
    */
-  run(props, callback) {
-    const subprocess = new this.Subprocess({
-      argv: ["gjs", __dirname + "/../../bin/worker.js", JSON.stringify(props)],
-      flags: SubprocessFlags.STDOUT_PIPE,
-    });
-
-    subprocess.init(null);
-    const pid = Number(subprocess.get_identifier());
-
-    this.watch(pid, props.type);
-    this.onJson(subprocess, (ev) => {
-      if (ev.type === "progress") {
-        this.save(pid, ev);
-      } else if (ev.type === "error" || ev.type === "success") {
-        this.remove(pid);
-      }
-      if (callback) {
-        if (ev.type === "error") {
-          callback(ev);
-        } else if (ev.type === "success") {
-          callback(undefined);
+  async run(props) {
+    await new Promise((resolve, reject) => {
+      const subprocess = new this.Subprocess({
+        argv: [
+          "gjs",
+          __dirname + "/../../bin/worker.js",
+          JSON.stringify(props),
+        ],
+        flags: SubprocessFlags.STDOUT_PIPE,
+      });
+      const pid = Number(subprocess.get_identifier());
+      this.watch(pid, props.type);
+      this.onJson(subprocess, (ev) => {
+        if (ev.type === "progress") {
+          this.save(pid, ev);
+        } else if (ev.type === "error" || ev.type === "success") {
+          this.remove(pid);
         }
-      }
+        if (ev.type === "error") {
+          reject({ ...new Error(), ...ev });
+        } else if (ev.type === "success") {
+          resolve(ev);
+        }
+      });
     });
-
-    return pid;
   }
 
   /**

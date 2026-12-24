@@ -18,99 +18,69 @@ class DialogService {
     this.MessageDialog = MessageDialog;
   }
 
-  /**
-   * @param {string} text
-   * @param {() => void} [callback]
-   */
-  alert(text, callback) {
+  /** @param {string} text */
+  async alert(text) {
     const dialog = new this.MessageDialog({
       buttons: ButtonsType.CLOSE,
       modal: true,
       text: text,
       transient_for: nullthrows(this.win),
     });
-
-    dialog.connect("response", () => {
-      dialog.destroy();
-      if (callback) {
-        callback();
-      }
+    await new Promise((resolve) => {
+      dialog.connect("response", () => {
+        dialog.destroy();
+        resolve(undefined);
+      });
+      dialog.show();
     });
-
-    dialog.show();
   }
 
-  /**
-   * @param {string} text
-   * @param {(result: boolean | null) => void} callback
-   */
-  confirm(text, callback) {
+  /** @param {string} text */
+  async confirm(text) {
     const dialog = new this.MessageDialog({
       buttons: ButtonsType.YES_NO,
       modal: true,
       text: text,
       transient_for: nullthrows(this.win),
     });
-
-    dialog.connect("response", (_, response) => {
-      dialog.destroy();
-
-      if (response === ResponseType.YES) {
-        callback(true);
-        return;
-      }
-
-      if (response === ResponseType.NO) {
-        callback(false);
-        return;
-      }
-
-      callback(null);
+    return new Promise((resolve) => {
+      dialog.connect("response", (_, response) => {
+        dialog.destroy();
+        resolve(response == ResponseType.YES);
+      });
+      dialog.show();
     });
-
-    dialog.show();
   }
 
   /**
    * @param {string} text
-   * @param {string} initialValue
-   * @param {(text: string | null) => void} callback
+   * @param {string} [initialValue]
    */
-  prompt(text, initialValue, callback) {
+  async prompt(text, initialValue) {
     const dialog = new this.MessageDialog({
       buttons: ButtonsType.OK_CANCEL,
       modal: true,
       text: text,
       transient_for: nullthrows(this.win),
     });
-
-    const entry = new this.Entry();
-    entry.text = initialValue;
-    dialog.get_content_area().append(entry);
-    entry.connect("activate", () => {
-      const entryText = entry.text;
-      dialog.destroy();
-      callback(entryText);
-    });
-
-    dialog.connect("response", (_, response) => {
-      const entryText = entry.text;
-      dialog.destroy();
-
-      if (response === ResponseType.OK) {
-        callback(entryText);
-        return;
+    return new Promise((resolve) => {
+      const entry = new this.Entry();
+      if (initialValue) {
+        entry.text = initialValue;
       }
-
-      if (response === ResponseType.CANCEL) {
-        callback(null);
-        return;
-      }
-
-      callback(null);
+      dialog.get_content_area().append(entry);
+      entry.connect("activate", () => {
+        const entryText = entry.text;
+        dialog.destroy();
+        resolve(entryText);
+      });
+      dialog.connect("response", (_, response) => {
+        const entryText = entry.text;
+        dialog.destroy();
+        resolve(response == ResponseType.OK ? entryText : undefined);
+      });
+      dialog.show();
     });
-
-    dialog.show();
   }
 }
 exports.dialogService = new DialogService();

@@ -86,11 +86,9 @@ test("deselects all", () => {
   directoryService.tabs = originalTabs;
 });
 
-test("deselects glob", () => {
+test("deselects glob", async () => {
   const originalPrompt = dialogService.prompt;
-  dialogService.prompt = function () {
-    arguments[arguments.length - 1]("*.guess");
-  };
+  dialogService.prompt = async () => "*.guess";
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
   const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
@@ -106,17 +104,15 @@ test("deselects glob", () => {
     return file;
   });
   tab.selected = [0, 2, 4, 5];
-  directoryService.deselectGlob();
+  await directoryService.deselectGlob();
   expect(tab.selected.slice()).toEqual([0, 2, 4]);
   directoryService.tabs = originalTabs;
   dialogService.prompt = originalPrompt;
 });
 
-test("deselects glob, noop if empty pattern", () => {
+test("deselects glob, noop if empty pattern", async () => {
   const originalPrompt = dialogService.prompt;
-  dialogService.prompt = function () {
-    arguments[arguments.length - 1]("");
-  };
+  dialogService.prompt = async () => "";
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
   const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
@@ -132,6 +128,7 @@ test("deselects glob, noop if empty pattern", () => {
     return file;
   });
   tab.selected = [0, 2, 4];
+  await directoryService.deselectGlob();
   expect(tab.selected.slice()).toEqual([0, 2, 4]);
   directoryService.tabs = originalTabs;
   dialogService.prompt = originalPrompt;
@@ -205,7 +202,7 @@ test("edits", () => {
   directoryService.getCursor = originalGetCursor;
 });
 
-test("opens location of source in destination", () => {
+test("opens location of source in destination", async () => {
   return; // FIXME
   const originalLsTab = directoryService.lsTab;
   const originalTabs = directoryService.tabs;
@@ -217,7 +214,7 @@ test("opens location of source in destination", () => {
   directoryService.lsTab = expect.createSpy();
 
   directoryService.setActiveTab(0);
-  directoryService.equal();
+  await directoryService.equal();
 
   expect(directoryService.lsTab).toHaveBeenCalledWith(1, "file:///tmp");
 
@@ -225,7 +222,7 @@ test("opens location of source in destination", () => {
   directoryService.lsTab = originalLsTab;
 });
 
-test("gets handlers", () => {
+test("gets handlers", async () => {
   return; // FIXME
   /** @type {any} */
   const AppInfo = {
@@ -274,14 +271,11 @@ test("gets handlers", () => {
   const originalCommunicate = gioService.communicate;
   const originalQueryInfo = gioService.queryInfo;
 
-  gioService.communicate = function () {
-    arguments[arguments.length - 1](undefined, "something random");
-  };
-  gioService.queryInfo = function () {
-    arguments[arguments.length - 1](undefined, {
+  gioService.communicate = async () => "something random";
+  gioService.queryInfo = async () =>
+    /** @type {any} */ ({
       get_content_type: () => "text/plain",
     });
-  };
 
   const originalAppInfo = directoryService.AppInfo;
   const originalFile = directoryService.File;
@@ -289,10 +283,7 @@ test("gets handlers", () => {
   directoryService.AppInfo = AppInfo;
   directoryService.File = File;
 
-  const callback = expect.createSpy();
-  directoryService.getHandlers("file:///foo.bar", callback);
-
-  expect(callback).toHaveBeenCalledWith(undefined, {
+  expect(await directoryService.getHandlers("file:///foo.bar")).toEqual({
     contentType: "text/plain",
     handlers: [
       {
@@ -372,11 +363,9 @@ test("reports issue", () => {
   directoryService.Gtk = originalGtk;
 });
 
-test("lists files", () => {
+test("lists files", async () => {
   const originalLsTab = directoryService.lsTab;
-  directoryService.lsTab = function () {
-    arguments[arguments.length - 1]();
-  };
+  directoryService.lsTab = async () => {};
 
   const originalPanels = JSON.parse(JSON.stringify(directoryService.panels));
 
@@ -386,7 +375,7 @@ test("lists files", () => {
     now: 0,
     tabIds: [0],
   };
-  directoryService.ls("file:///tmp", 0);
+  await directoryService.ls("file:///tmp", 0);
 
   expect(directoryService.panels[0].history.length).toBe(2);
   expect(directoryService.panels[0].now).toBe(1);
@@ -395,7 +384,7 @@ test("lists files", () => {
   directoryService.lsTab = originalLsTab;
 });
 
-test("lists files in tab", () => {
+test("lists files in tab", async () => {
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
 
   const dirGFile = {
@@ -462,7 +451,7 @@ test("lists files in tab", () => {
   };
   gioService.Gio = Gio;
 
-  directoryService.lsTab(0, "file:///tmp");
+  await directoryService.lsTab(0, "file:///tmp");
 
   const tab = nullthrows(directoryService.tabs[0]);
   expect(tab.location).toBe("file:///tmp");
@@ -497,11 +486,9 @@ test("lists files in tab", () => {
   directoryService.tabs = originalTabs;
 });
 
-test("makes child directory", () => {
+test("makes child directory", async () => {
   const originalPrompt = dialogService.prompt;
-  dialogService.prompt = function () {
-    arguments[arguments.length - 1]("someDir");
-  };
+  dialogService.prompt = async () => "someDir";
 
   const originalGio = gioService.Gio;
   /** @type {any} */
@@ -520,7 +507,7 @@ test("makes child directory", () => {
   const originalRefresh = directoryService.refresh;
   directoryService.refresh = expect.createSpy();
 
-  directoryService.mkdir();
+  await directoryService.mkdir();
   expect(directoryService.refresh).toHaveBeenCalled();
 
   dialogService.prompt = originalPrompt;
@@ -528,13 +515,11 @@ test("makes child directory", () => {
   directoryService.refresh = originalRefresh;
 });
 
-test("makes child directory, alerting on error", () => {
+test("makes child directory, alerting on error", async () => {
   const originalAlert = dialogService.alert;
   const originalPrompt = dialogService.prompt;
   dialogService.alert = expect.createSpy();
-  dialogService.prompt = function () {
-    arguments[arguments.length - 1]("someDir");
-  };
+  dialogService.prompt = async () => "someDir";
 
   const originalGio = gioService.Gio;
   /** @type {any} */
@@ -558,9 +543,9 @@ test("makes child directory, alerting on error", () => {
     ...new schema.Tab(),
     location: "trash:///",
   });
-  directoryService.refresh = () => {};
+  directoryService.refresh = async () => {};
 
-  directoryService.mkdir();
+  await directoryService.mkdir();
   expect(dialogService.alert).toHaveBeenCalledWith("Not supported.");
 
   dialogService.alert = originalAlert;
@@ -636,31 +621,29 @@ test("switches panel to prev tab", () => {
   directoryService.panels = originalPanels;
 });
 
-test("opens dotdot", () => {
+test("opens dotdot", async () => {
   const originalLevelUp = directoryService.levelUp;
   directoryService.levelUp = expect.createSpy();
-  directoryService.open();
+  await directoryService.open();
   expect(directoryService.levelUp).toHaveBeenCalled();
   directoryService.levelUp = originalLevelUp;
 });
 
-test("opens directory", () => {
+test("opens directory", async () => {
   const originalLs = directoryService.ls;
   directoryService.ls = expect.createSpy();
-  directoryService.open();
+  await directoryService.open();
   expect(directoryService.ls).toHaveBeenCalledWith("file:///", 0);
   directoryService.ls = originalLs;
 });
 
-test("opens file, alerting if error", () => {
+test("opens file, alerting if error", async () => {
   const originalAlert = dialogService.alert;
   dialogService.alert = expect.createSpy();
 
   const originalQueryInfo = gioService.queryInfo;
-  gioService.queryInfo = function () {
-    arguments[arguments.length - 1]({
-      toString: () => "error message",
-    });
+  gioService.queryInfo = () => {
+    throw new Error("error message");
   };
 
   const originalGetCursor = directoryService.getCursor;
@@ -669,7 +652,7 @@ test("opens file, alerting if error", () => {
     uri: "file:///foo.bin",
   });
 
-  directoryService.open();
+  await directoryService.open();
   expect(dialogService.alert).toHaveBeenCalledWith("error message");
 
   dialogService.alert = originalAlert;
@@ -677,7 +660,7 @@ test("opens file, alerting if error", () => {
   directoryService.getCursor = originalGetCursor;
 });
 
-test("opens file, alerting if no handlers", () => {
+test("opens file, alerting if no handlers", async () => {
   const originalAppInfo = directoryService.AppInfo;
   const originalFile = directoryService.File;
 
@@ -699,14 +682,11 @@ test("opens file, alerting if no handlers", () => {
   const originalCommunicate = gioService.communicate;
   const originalQueryInfo = gioService.queryInfo;
 
-  gioService.communicate = function () {
-    arguments[arguments.length - 1](undefined, "something random");
-  };
-  gioService.queryInfo = function () {
-    arguments[arguments.length - 1](undefined, {
+  gioService.communicate = async () => "something random";
+  gioService.queryInfo = () =>
+    /** @type {any} */ ({
       get_content_type: () => "text/plain",
     });
-  };
 
   const originalGetCursor = directoryService.getCursor;
   directoryService.getCursor = () => ({
@@ -717,7 +697,7 @@ test("opens file, alerting if no handlers", () => {
   directoryService.AppInfo = AppInfo;
   directoryService.File = File;
 
-  directoryService.open();
+  await directoryService.open();
   expect(
     /text.plain/.test(nullthrows(alert.calls[0]).arguments[0]),
   ).toBeTruthy();
@@ -730,7 +710,7 @@ test("opens file, alerting if no handlers", () => {
   directoryService.getCursor = originalGetCursor;
 });
 
-test("opens file", () => {
+test("opens file", async () => {
   /** @type {any} */
   const AppInfo = {
     get_all_for_type: () => [],
@@ -748,15 +728,12 @@ test("opens file", () => {
   const originalLaunch = gioService.launch;
   const originalQueryInfo = gioService.queryInfo;
 
-  gioService.communicate = function () {
-    arguments[arguments.length - 1](undefined, "something random");
-  };
+  gioService.communicate = async () => "something random";
   gioService.launch = expect.createSpy();
-  gioService.queryInfo = function () {
-    arguments[arguments.length - 1](undefined, {
+  gioService.queryInfo = async () =>
+    /** @type {any} */ ({
       get_content_type: () => "text/plain",
     });
-  };
 
   const originalGetCursor = directoryService.getCursor;
   directoryService.getCursor = () => ({
@@ -767,7 +744,7 @@ test("opens file", () => {
   const originalAppInfo = directoryService.AppInfo;
   directoryService.AppInfo = AppInfo;
 
-  directoryService.open();
+  await directoryService.open();
 
   expect(gioService.launch).toHaveBeenCalledWith(
     {
@@ -786,7 +763,7 @@ test("opens file", () => {
   directoryService.getCursor = originalGetCursor;
 });
 
-test("opens place, mounting if no root", () => {
+test("opens place, mounting if no root", async () => {
   /** @type {schema.Place} */
   const place = {
     canUnmount: false,
@@ -806,14 +783,9 @@ test("opens place, mounting if no root", () => {
   const originalMountUuid = placeService.mountUuid;
 
   placeService.getActive = () => undefined;
-  /**
-   * @param {string} uuid
-   * @param {() => void} callback
-   */
-  placeService.mountUuid = (uuid, callback) => {
+  placeService.mountUuid = async (uuid) => {
     handleUuid(uuid);
     place.rootUri = "file:///media/System";
-    callback();
   };
 
   const handleLocation = expect.createSpy();
@@ -828,14 +800,12 @@ test("opens place, mounting if no root", () => {
   /**
    * @param {number} _
    * @param {string} uri
-   * @param {() => void} callback
    */
-  directoryService.lsTab = (_, uri, callback) => {
+  directoryService.lsTab = async (_, uri) => {
     handleLocation(uri);
-    callback();
   };
 
-  directoryService.openPlace(0, place);
+  await directoryService.openPlace(0, place);
 
   expect(handleUuid).toHaveBeenCalledWith("random-uuid");
   expect(handleLocation).toHaveBeenCalledWith("file:///media/System");
@@ -847,7 +817,7 @@ test("opens place, mounting if no root", () => {
   directoryService.tabs = originalTabs;
 });
 
-test("opens place, taking location from other panel if same root", () => {
+test("opens place, taking location from other panel if same root", async () => {
   /** @type {schema.Place} */
   const otherPlace = {
     canUnmount: false,
@@ -876,14 +846,12 @@ test("opens place, taking location from other panel if same root", () => {
   /**
    * @param {number} _
    * @param {string} uri
-   * @param {() => void} callback
    */
-  directoryService.lsTab = (_, uri, callback) => {
+  directoryService.lsTab = async (_, uri) => {
     handleLocation(uri);
-    callback();
   };
 
-  directoryService.openPlace(0, otherPlace);
+  await directoryService.openPlace(0, otherPlace);
   expect(handleLocation).toHaveBeenCalledWith("file:///usr/share");
 
   placeService.getActive = originalGetActive;
@@ -891,7 +859,7 @@ test("opens place, taking location from other panel if same root", () => {
   directoryService.tabs = originalTabs;
 });
 
-test("opens place", () => {
+test("opens place", async () => {
   const originalActivePanelId = directoryService.activePanelId;
 
   const originalGetActive = placeService.getActive;
@@ -910,11 +878,9 @@ test("opens place", () => {
   /**
    * @param {number} _
    * @param {string} uri
-   * @param {() => void} callback
    */
-  directoryService.lsTab = (_, uri, callback) => {
+  directoryService.lsTab = async (_, uri) => {
     handleLocation(uri);
-    callback();
   };
 
   /** @type {schema.Place} */
@@ -930,7 +896,7 @@ test("opens place", () => {
     uuid: null,
   };
 
-  directoryService.openPlace(1, place);
+  await directoryService.openPlace(1, place);
 
   expect(directoryService.activePanelId).toBe(1);
   expect(handleLocation).toHaveBeenCalledWith("file:///tmp");
@@ -1087,11 +1053,9 @@ test("selects diff, skipping dotdot", () => {
   directoryService.tabs = originalTabs;
 });
 
-test("selects glob", () => {
+test("selects glob", async () => {
   const originalPrompt = dialogService.prompt;
-  dialogService.prompt = function () {
-    arguments[arguments.length - 1]("*.ids");
-  };
+  dialogService.prompt = async () => "*.ids";
   const originalTabs = directoryService.tabs;
   const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
@@ -1107,17 +1071,15 @@ test("selects glob", () => {
     return file;
   });
   tab.selected = [];
-  directoryService.selectGlob();
+  await directoryService.selectGlob();
   expect(tab.selected.slice()).toEqual([1, 3]);
   dialogService.prompt = originalPrompt;
   directoryService.tabs = originalTabs;
 });
 
-test("selects glob, noop if empty pattern", () => {
+test("selects glob, noop if empty pattern", async () => {
   const originalPrompt = dialogService.prompt;
-  dialogService.prompt = function () {
-    arguments[arguments.length - 1]("");
-  };
+  dialogService.prompt = async () => "";
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
   const tab = nullthrows(directoryService.tabs[0]);
   tab.files = [
@@ -1133,17 +1095,15 @@ test("selects glob, noop if empty pattern", () => {
     return file;
   });
   tab.selected = [1, 3];
-  directoryService.selectGlob();
+  await directoryService.selectGlob();
   expect(tab.selected.slice()).toEqual([1, 3]);
   dialogService.prompt = originalPrompt;
   directoryService.tabs = originalTabs;
 });
 
-test("selects glob, excluding dotdot", () => {
+test("selects glob, excluding dotdot", async () => {
   const originalPrompt = dialogService.prompt;
-  dialogService.prompt = function () {
-    arguments[arguments.length - 1]("*");
-  };
+  dialogService.prompt = async () => "*";
   const originalTabs = JSON.parse(JSON.stringify(directoryService.tabs));
   const tab = nullthrows(directoryService.tabs[0]);
   tab.files = ["..", ".config", "pci.ids"].map((name) => {
@@ -1153,7 +1113,7 @@ test("selects glob, excluding dotdot", () => {
   });
   tab.selected = [];
   directoryService.shouldShowHidSys = true;
-  directoryService.selectGlob();
+  await directoryService.selectGlob();
   expect(tab.selected.slice()).toEqual([1, 2]);
   dialogService.prompt = originalPrompt;
   directoryService.tabs = originalTabs;
@@ -1401,7 +1361,7 @@ test("ignores dots in dir names when sorting by ext", () => {
   directoryService.tabs = originalTabs;
 });
 
-test("swaps", () => {
+test("swaps", async () => {
   const originalLsTab = directoryService.lsTab;
   const originalTabs = directoryService.tabs;
 
@@ -1411,7 +1371,7 @@ test("swaps", () => {
   };
   directoryService.lsTab = expect.createSpy();
 
-  directoryService.swap();
+  await directoryService.swap();
 
   expect(directoryService.lsTab).toHaveBeenCalledWith(0, "file:///tmp");
   expect(directoryService.lsTab).toHaveBeenCalledWith(1, "file:///");

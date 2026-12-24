@@ -1,4 +1,4 @@
-#!/usr/bin/gjs
+#!/usr/bin/env gjs
 // Sets up the environment and runs the tests.
 // - `node bin/test`: All tests.
 // - `node bin/test Action Panel`: Tests from src/app/{Action,Panel} only.
@@ -25,16 +25,30 @@ const scripts = data.files
   )
   .map((x) => "../src/" + x);
 
-const { setDescription } = require("../src/lib/test");
-const tests = scripts.filter((x) => /\.test\.js$/.test(x));
-tests.forEach((x) => {
+const { setDescription, tests } = require("../src/lib/test");
+scripts.forEach((x) => {
   setDescription(String(x.split("/").slice(-1)[0]));
   require(x);
   setDescription("");
 });
 
-// Make sure the report shows uncovered modules.
-const modules = scripts.filter((x) => !/\.test\.js$/.test(x));
-modules.forEach((x) => {
-  require(x);
+const log = /** @type {any} */ (print);
+const { mainloop } = /** @type {any} */ (imports);
+(async () => {
+  for (const { callback, title } of tests) {
+    log(title + " STARTED");
+    try {
+      await callback();
+    } catch (error) {
+      log(title + " ERROR");
+      throw error;
+    }
+    log(title + " SUCCESS");
+  }
+  mainloop.quit();
+})().catch((error) => {
+  log(error.message);
+  log(error.stack);
+  mainloop.quit();
 });
+mainloop.run();

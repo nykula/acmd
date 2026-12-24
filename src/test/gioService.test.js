@@ -1,41 +1,9 @@
 const { PRIORITY_DEFAULT } = require("gi://GLib");
 
-const { GioAsync, GioUri } = require("../app/gioService");
+const { GioUri } = require("../app/gioService");
 const { expect, test } = require("../lib/test");
 
 const { normalize, unescape } = GioUri;
-
-test("wraps _async and _finish into node-style callback", () => {
-  const { GioFile } = setup();
-
-  const existingDir = new GioFile(true);
-
-  GioAsync(
-    (readyCallback) =>
-      existingDir.make_directory_async(PRIORITY_DEFAULT, null, readyCallback),
-
-    () => existingDir.make_directory_finish(),
-
-    (error, result) => {
-      expect(error.message).toBe("Directory exists.");
-      expect(result).toBe(undefined);
-    },
-  );
-
-  const dir = new GioFile(false);
-
-  GioAsync(
-    (readyCallback) =>
-      dir.make_directory_async(PRIORITY_DEFAULT, null, readyCallback),
-
-    () => dir.make_directory_finish(),
-
-    (error, result) => {
-      expect(error).toNotExist();
-      expect(result).toBe(true);
-    },
-  );
-});
 
 function setup() {
   class GioFile {

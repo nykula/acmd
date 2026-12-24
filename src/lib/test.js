@@ -101,24 +101,17 @@ expect.createSpy = () => {
 };
 exports.expect = expect;
 
+/** @type {{ callback: (() => Promise<void>) | (() => void), title: string }[]} */
+exports.tests = [];
+
 /**
  * @param {string} title
- * @param {() => void} callback
+ * @param {(() => Promise<void>) | (() => void)} callback
  */
 function test(title, callback) {
-  if (description) {
-    title = description ? `${description}: ${title}` : title;
-  }
-
-  console.error(title + " STARTED");
-
-  try {
-    callback();
-  } catch (error) {
-    console.error(title + " ERROR");
-    throw error;
-  }
-
-  console.error(title + " SUCCESS");
+  exports.tests.push({
+    callback,
+    title: description ? `${description}: ${title}` : title,
+  });
 }
 exports.test = test;
