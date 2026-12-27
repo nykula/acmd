@@ -50,7 +50,7 @@ npm start
 npm run format
 
 # run tests and see coverage
-npm run coverage && xdg-open coverage/index.html
+npm run coverage
 ```
 
 [Kate](https://kate-editor.org/) will highlight mistakes and provide autocomplete, as long as you follow JSDoc [@param](http://usejsdoc.org/tags-param.html) and [@type](http://usejsdoc.org/tags-type.html).
