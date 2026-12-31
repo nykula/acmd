@@ -1,6 +1,16 @@
 #!/usr/bin/env gjs
-// Generate TypeScript definitions for Gtk-4.0 GObject repository and its dependencies.
+/*
+Generate TypeScript definitions for Gtk-4.0 GObject repository and its dependencies.
 
+Thanks to:
+
+Sam Jansen for ts-for-gjs (former project name, mine is a tribute), a more
+complex definition generator, powered by Node.js, that I once used and to
+which I contributed fixes.
+
+Yusuke Kawasaki for from-xml, an XML parser in pure JS that's more
+universal than what I have here.
+*/
 const path = String(new Error().stack).replace(/^.*?@(.*):[\s\S]*/, "$1");
 const dirname = imports.gi.Gio.File.new_for_path(path)
   .resolve_relative_path("../..")

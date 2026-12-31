@@ -1,6 +1,18 @@
 #!/usr/bin/env gjs
-// Summarize coverage for lcov report file.
+/*
+Show uncovered lines, given an lcov report file.
 
+Thanks to:
+
+Node.js developers for --experimental-test-coverage, the experience
+of which I want to replicate.
+
+Gjs developers for making it possible to export an lcov report file,
+which gives me something to work on.
+
+Dav Glass for lcov-parse, and azu for lcov-summary, which do similar
+thing to what I want, but using Node.js.
+*/
 const path = String(new Error().stack).replace(/^.*?@(.*):[\s\S]*/, "$1");
 const dirname = imports.gi.Gio.File.new_for_path(path)
   .resolve_relative_path("../..")
