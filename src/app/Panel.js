@@ -1,6 +1,6 @@
 const Gdk = require("gi://Gdk");
 const { BUTTON_SECONDARY } = Gdk;
-const { FileType, Icon } = require("gi://Gio");
+const { FileType, Icon, ListStore } = require("gi://Gio");
 const GObject = require("gi://GObject");
 const {
   Box,
@@ -23,8 +23,6 @@ const {
   SingleSelection,
   Sorter,
   StateFlags,
-  TreeView,
-  Widget,
 } = require("gi://Gtk");
 const { EllipsizeMode } = require("gi://Pango");
 const { Component } = require("inferno");
@@ -41,7 +39,6 @@ const {
 const nullthrows = require("nullthrows").default;
 const { autoBind } = require("../lib/autoBind");
 const { GioIcon } = require("../lib/GioIcon");
-const { FileObservable } = require("../lib/GtkDom");
 const { h } = require("../lib/GtkInferno");
 const { KeyListener } = require("../lib/KeyListener");
 const { ToggleButton } = require("../lib/ToggleButton");
@@ -175,30 +172,84 @@ class DirectoryInner extends Component {
         }
       });
       factory.connect("bind", (_, /** @type {any} FIXME */ item) => {
-        const unsubscribe = autorun(() => {
-          var child = item.get_child();
-          var file = item.get_item();
-          if (!child || !file) {
-            // FIXME memory leak
-            return;
-          }
-          if (name == "filename") {
-            const check = child.get_first_child();
-            const icon = check.get_next_sibling();
-            const name = icon.get_next_sibling();
-            const file = item.get_item();
-            check.active = file.isSelected;
-            icon.gicon = Icon.new_for_string(file.icon);
-            name.set_text(file.filename);
-            this.rowHeight = Math.max(
-              32,
-              child.get_height() * 2,
-              name.get_height() * 2,
-            );
-          } else {
-            child.set_text(item.get_item()[name]);
-          }
-        });
+        const child = item.get_child();
+        const unsubscribe = reaction(
+          () => {
+            const row = item.get_item();
+            if (!row) {
+              return { file: undefined, selected: [] };
+            }
+            const [, index] = refService
+              .get("store" + this.props.panelId)
+              .find(row);
+            return {
+              file: directoryService.getVisibleTabFiles(this.props.panelId)[
+                index
+              ],
+              isSelected: directoryService
+                .getActiveTab(this.props.panelId)
+                .selected.includes(index),
+            };
+          },
+          ({ file, isSelected }) => {
+            if (file) {
+              if (name == "filename") {
+                const check = child.get_first_child();
+                const icon = check.get_next_sibling();
+                const name = icon.get_next_sibling();
+
+                let filename = file.name;
+                let ext = "";
+                const matches = /^(.+)\.(.*?)$/.exec(file.name);
+                if (
+                  file.fileType !== FileType.DIRECTORY &&
+                  file.name !== ".." &&
+                  matches
+                ) {
+                  filename = nullthrows(matches[1]);
+                  ext = nullthrows(matches[2]);
+                }
+                if (file.fileType === FileType.DIRECTORY) {
+                  filename = "[" + file.name + "]";
+                }
+
+                check.active = isSelected;
+                icon.gicon = Icon.new_for_string(file.icon);
+                name.set_text(filename);
+                this.rowHeight = Math.max(
+                  32,
+                  child.get_height() * 2,
+                  name.get_height() * 2,
+                );
+              } else if (name == "mtime") {
+                const date = new Date(file.modificationTime * 1000);
+                child.set_text(
+                  [
+                    ("00" + (date.getMonth() + 1)).slice(-2),
+                    ("00" + date.getDate()).slice(-2),
+                    ("0000" + date.getFullYear()).slice(-4),
+                  ].join("/") +
+                    " " +
+                    [
+                      ("00" + date.getHours()).slice(-2),
+                      ("00" + date.getMinutes()).slice(-2),
+                    ].join(":"),
+                );
+              } else if (name == "size") {
+                child.set_text(
+                  file.fileType === FileType.DIRECTORY
+                    ? "<DIR>"
+                    : formatSize(file.size),
+                );
+              } else {
+                child.set_text(/** @type {any} */ (file)[name] || "");
+              }
+            } else {
+              unsubscribe();
+            }
+          },
+          { fireImmediately: true },
+        );
       });
       const sorter = new ClickableColumn();
       return { expand, factory, fixed_width, name, sorter, title };
@@ -460,52 +511,9 @@ class DirectoryInner extends Component {
       }),
       h("stub-box", [
         h(
-          "list-store",
-          {
-            item_type: FileObservable,
-            ref: refService.set("store" + this.props.panelId),
-          },
-          this.files.map((file, index) => {
-            let filename = file.name;
-            let ext = "";
-            const matches = /^(.+)\.(.*?)$/.exec(file.name);
-            if (
-              file.fileType !== FileType.DIRECTORY &&
-              file.name !== ".." &&
-              matches
-            ) {
-              filename = nullthrows(matches[1]);
-              ext = nullthrows(matches[2]);
-            }
-            if (file.fileType === FileType.DIRECTORY) {
-              filename = "[" + file.name + "]";
-            }
-
-            const date = new Date(file.modificationTime * 1000);
-
-            return h("file-observable", {
-              ext,
-              filename,
-              icon: file.icon,
-              isSelected: selected.includes(index),
-              mode: file.mode,
-              mtime:
-                [
-                  ("00" + (date.getMonth() + 1)).slice(-2),
-                  ("00" + date.getDate()).slice(-2),
-                  ("0000" + date.getFullYear()).slice(-4),
-                ].join("/") +
-                " " +
-                [
-                  ("00" + date.getHours()).slice(-2),
-                  ("00" + date.getMinutes()).slice(-2),
-                ].join(":"),
-              size:
-                file.fileType === FileType.DIRECTORY
-                  ? "<DIR>"
-                  : formatSize(file.size),
-            });
-          }),
+          ListStore,
+          { ref: refService.set("store" + this.props.panelId) },
+          this.files.map(() => h("stub-box")),
         ),
         h(SingleSelection, {
           model: refService.get("store" + this.props.panelId),

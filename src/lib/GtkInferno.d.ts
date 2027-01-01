@@ -22,16 +22,4 @@ export function h<T>(
   children?: VNode | Array<VNode | null>,
 ): VNode;
 
-// FIXME
-export function h(tag: "file-observable", props: any): VNode;
-
-// FIXME
-export function h(tag: "list-store", props: any, children: Array<VNode>): VNode;
-
-export function h(tag: "stub-box", children: Array<VNode | null>): VNode;
-
-export function h(
-  tag: "stub",
-  props: any,
-  children?: Array<VNode | null>,
-): VNode;
+export function h(tag: "stub-box", children?: Array<VNode | null>): VNode;

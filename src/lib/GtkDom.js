@@ -1,41 +1,10 @@
 const { ListStore } = require("gi://Gio");
 const GObject = require("gi://GObject");
 const Gtk = require("gi://Gtk");
-const { decorate, observable } = require("mobx");
 
 const { autoBind } = require("./autoBind");
 const { setTimeout } = require("./setTimeout");
 const { Stub } = require("./Stub");
-
-class FileObservableInner extends GObject.Object {
-  constructor() {
-    super();
-    this.ext = "";
-    this.filename = "";
-    this.icon = "";
-    this.isSelected = false;
-    this.mode = "";
-    this.mtime = "";
-    this.pixbuf = "";
-    this.size = "";
-  }
-}
-decorate(FileObservableInner, {
-  ext: observable,
-  filename: observable,
-  icon: observable,
-  isSelected: observable,
-  mode: observable,
-  mtime: observable,
-  pixbuf: observable,
-  size: observable,
-});
-/** @type {any} FIXME */
-const FileObservable = GObject.registerClass(
-  { GTypeName: "FileObservable" },
-  FileObservableInner,
-);
-exports.FileObservable = FileObservable;
 
 class AbstractNode {
   constructor() {
@@ -300,14 +269,6 @@ GtkDom.prototype.domify = function (node) {
  * @param {string} tagName
  */
 GtkDom.prototype.createElement = function (tagName) {
-  if (tagName === "file-observable") {
-    return this.domify(new FileObservable());
-  }
-
-  if (tagName === "stub") {
-    return new Stub();
-  }
-
   if (tagName === "stub-box") {
     return new Stub(this.domify(new Gtk.Box()));
   }
@@ -317,7 +278,7 @@ GtkDom.prototype.createElement = function (tagName) {
   }
 
   if (tagName === "list-store") {
-    return this.domify(new ListStore({ item_type: FileObservable }));
+    return this.domify(new ListStore({ item_type: GObject.Object }));
   }
 
   tagName = tagName.replace(/(?:^|-)(.)/g, (_, x) => x.toUpperCase());
