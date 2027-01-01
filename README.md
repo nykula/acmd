@@ -14,6 +14,51 @@ To get npm dependencies and UI hot reload to work with Gjs, I [bootstrap](./src/
 
 I also want to make it easy for distributions to package `acmd` in their repositories at some point. There's a lot of remaining work before I try that.
 
+## Roadmap
+
+1.6:
+
+- [ ] Gtk4 drag and drop
+- [ ] Follow search on up/down press
+- [ ] Searchable palette per-panel, no file and place popovers
+- [ ] Ctrl-V despite focused search
+- [ ] Save open-with app as default
+- [ ] Fix duplicate arrow after column click
+- [ ] Escape clears search, space selects file
+- [ ] Fuzzy search, mapping Latin to Cyrillic
+- [ ] Gtk4 grid view
+- [ ] Thumbnail images
+- [ ] Terminal, not prompt
+
+1.7:
+
+- [ ] Move to Codeberg
+- [ ] Confirm cp/mv replace
+- [ ] Rename selected
+- [ ] Autoscroll
+- [ ] View song
+- [ ] View image
+- [ ] Use default plain/text app for edit
+- [ ] Mount OpenBSD USB drive
+- [ ] Switch OpenBSD Wi-Fi point
+- [ ] Switch OpenBSD sound card
+
+1.8:
+
+- [ ] Per-tab history
+- [ ] Monitor directory changes
+- [ ] View selection, not only cursor
+- [ ] Open current directory in another app
+- [ ] Jump to any of parent dirs
+- [ ] Reorder tabs
+
+1.9:
+
+- [ ] Open archive like directory
+- [ ] List directories recursively
+- [ ] Filter visible by search
+- [ ] Install without Node.js
+
 ## Development
 
 Install dependencies, which on [OpenBSD](https://openbsd.org/) 8.0 are [GJS](https://gjs.guide/) 1.88 and [Node.js](https://nodejs.org/en) 24:
